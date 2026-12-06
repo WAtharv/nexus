@@ -1,0 +1,2396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAMANLINK-ENG | Literature &amp; Patent Relation Engine</title>
+<meta name="description" content="Cross-keyword literature &amp; patent relation engine for all engineering disciplines. Aggregates research papers, patents, literature reviews, and technology news with sentence-level predicate verification." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          /* ---- RAMANLINK-ENG design tokens: Deep Obsidian Darkroom system ---- */
+          'nx-bg': '#0B0F12',        // Deep Obsidian Darkroom
+          'nx-panel': '#131920',     // Panel backgrounds
+          'nx-card': '#161E28',      // Card surfaces
+          'nx-border': '#222D3B',    // Subtle borders
+          'nx-emerald': '#10B981',   // Research Emerald - high confidence / primary actions
+          'nx-emerald-dark': '#059669',
+          'nx-amber': '#F59E0B',     // Technical Amber - moderate confidence
+          'nx-platinum': '#F3F4F6',  // Platinum White - high-emphasis text
+          'nx-slate': '#9CA3AF',     // Muted Slate - secondary text / low confidence
+          'nx-red': '#EF4444',       // Danger / problem-state accent (outside the core 5 tokens)
+          /* Legacy aliases: every `nx-cyan` / `nx-green` / `nx-gray` utility class already
+             used across the Console/Runs Log/modals resolves through these, so the whole
+             app reskins to the new palette without touching that markup. */
+          'nx-cyan': '#10B981',
+          'nx-green': '#10B981',
+          'nx-gray': '#9CA3AF',
+        },
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  body { background:#0B0F12; }
+
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-track { background:#0B0F12; }
+  ::-webkit-scrollbar-thumb { background:#222D3B; border-radius:6px; }
+  ::-webkit-scrollbar-thumb:hover { background:#10B98188; }
+
+  /* Nav / global chrome now uses Inter (grotesque sans) - JetBrains Mono is reserved
+     strictly for DOIs, record/run IDs, and latency figures via the `.tech-mono` class
+     or the `font-mono` utility applied directly to those data spans. */
+  .nav-link {
+    font-size:12px; font-weight:600; letter-spacing:.06em;
+    padding:.55rem .85rem; border-radius:.375rem; color:#9CA3AF;
+    transition:color .15s, background-color .15s;
+  }
+  .nav-link:hover { color:#F3F4F6; background:rgba(255,255,255,.04); }
+  .nav-link.active { color:#10B981; background:rgba(16,185,129,.1); }
+
+  .tech-mono { font-family:'JetBrains Mono',monospace; }
+
+  .patch-label { display:block; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.12em; color:#9CA3AF; margin-bottom:.4rem; }
+  .patch-input, .patch-select {
+    width:100%; background:#0B0F12; border:1px solid #222D3B; border-radius:.375rem;
+    padding:.55rem .75rem; font-size:.85rem; color:#F3F4F6; outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .patch-input::placeholder { color:#4b5563; }
+  .patch-input:focus, .patch-select:focus { border-color:#10B981; box-shadow:0 0 0 3px rgba(16,185,129,.15); }
+
+  .toggle-row { display:flex; align-items:center; gap:.5rem; font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.1em; color:#9CA3AF; cursor:pointer; user-select:none; }
+  .toggle-checkbox { width:16px; height:16px; accent-color:#10B981; cursor:pointer; }
+
+  .glow-btn { box-shadow:0 0 18px rgba(16,185,129,.35); transition:box-shadow .2s, transform .1s; }
+  .glow-btn:hover { box-shadow:0 0 30px rgba(16,185,129,.55); }
+  .glow-btn:active { transform:scale(.98); }
+  .glow-btn:disabled { opacity:.5; box-shadow:none; cursor:not-allowed; }
+
+  .action-btn {
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.08em; font-weight:600;
+    padding:.5rem .75rem; border-radius:.375rem; border:1px solid #222D3B; color:#9CA3AF;
+    display:inline-flex; align-items:center; gap:.4rem; transition:.15s; background:#0B0F12;
+  }
+  .action-btn:hover { border-color:#10B98166; color:#10B981; }
+
+  .quick-btn {
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:.06em; font-weight:600;
+    padding:.4rem .7rem; border-radius:.375rem; border:1px solid #222D3B; color:#9CA3AF;
+    display:inline-flex; align-items:center; gap:.35rem; transition:.15s; background:transparent;
+  }
+  .quick-btn:hover:not(:disabled) { border-color:#10B98166; color:#10B981; }
+  .quick-btn:disabled { opacity:.35; cursor:not-allowed; }
+  .quick-btn.active { color:#F59E0B; border-color:#F59E0B66; }
+
+  .row-action { width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; border-radius:.375rem; color:#9CA3AF; border:1px solid transparent; transition:.15s; }
+  .row-action:hover { background:rgba(255,255,255,.05); border-color:#222D3B; color:#10B981; }
+
+  .app-tag { font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.05em; font-weight:700; color:#10B981; background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.25); padding:.2rem .55rem; border-radius:9999px; text-transform:uppercase; }
+  .source-badge { font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.05em; color:#9CA3AF; background:rgba(255,255,255,.04); border:1px solid #222D3B; padding:.2rem .55rem; border-radius:9999px; }
+  .oa-badge { font-family:'JetBrains Mono',monospace; font-size:9.5px; letter-spacing:.05em; font-weight:700; color:#10B981; background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.3); padding:.2rem .55rem; border-radius:9999px; }
+
+  .gauge { width:52px; height:52px; border-radius:9999px; background:conic-gradient(var(--gauge-color) calc(var(--pct) * 1%), #222D3B 0); display:flex; align-items:center; justify-content:center; position:relative; flex-shrink:0; }
+  .gauge::before { content:''; position:absolute; inset:5px; border-radius:9999px; background:#161E28; }
+  .gauge span { position:relative; z-index:1; font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:700; color:#F3F4F6; }
+
+  .chip-logo .chip-core { fill:#10B981; fill-opacity:.15; animation:chip-pulse 2.4s ease-in-out infinite; }
+  .chip-logo { animation:chip-glow 2.4s ease-in-out infinite; }
+  @keyframes chip-pulse { 0%,100%{fill-opacity:.12;} 50%{fill-opacity:.6;} }
+  @keyframes chip-glow { 0%,100%{filter:drop-shadow(0 0 1px rgba(16,185,129,.35));} 50%{filter:drop-shadow(0 0 8px rgba(16,185,129,.9));} }
+
+  .blueprint-bg { position:relative; background-color:#0B0F12; background-image:
+    linear-gradient(rgba(16,185,129,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16,185,129,.07) 1px, transparent 1px);
+    background-size:34px 34px;
+  }
+  .blueprint-bg::after { content:''; position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 0%, #0B0F12 78%); pointer-events:none; }
+
+  .auth-tab { flex:1; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.1em; font-weight:700; padding:.6rem; border-radius:.25rem; color:#9CA3AF; transition:.15s; }
+  .auth-tab.active { background:#10B981; color:#0B0F12; }
+
+  .feature-card { transition:border-color .2s, transform .2s, box-shadow .2s; }
+  .feature-card:hover { transform:translateY(-3px); border-color:rgba(16,185,129,.4); box-shadow:0 12px 32px -12px rgba(16,185,129,.25); }
+
+  .toast { font-family:'JetBrains Mono',monospace; font-size:11.5px; padding:.75rem 1rem; border-radius:.375rem; border:1px solid #222D3B; background:#161E28; color:#F3F4F6; box-shadow:0 8px 24px rgba(0,0,0,.5); min-width:260px; max-width:360px; animation:toast-in .2s ease-out; }
+  @keyframes toast-in { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  /* ---- Landing page: hero backdrop ---- */
+  .hero-shell { position:relative; overflow:hidden; background:radial-gradient(ellipse at top, #131920 0%, #0B0F12 62%); }
+  .hero-photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.34; animation:hero-zoom 26s ease-in-out infinite alternate; }
+  @keyframes hero-zoom { 0%{ transform:scale(1); } 100%{ transform:scale(1.12); } }
+  .hero-veil { position:absolute; inset:0; background:
+      linear-gradient(180deg, rgba(11,15,18,.55) 0%, rgba(11,15,18,.82) 55%, #0B0F12 100%),
+      linear-gradient(90deg, #0B0F12 0%, rgba(11,15,18,.25) 30%, rgba(11,15,18,.25) 70%, #0B0F12 100%);
+  }
+
+  /* ---- Landing page: source array cards ---- */
+  .source-card { display:flex; flex-direction:column; height:100%; }
+  .source-pill { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.02em; color:#D1D5DB; background:rgba(255,255,255,.03); border:1px solid #222D3B; padding:.32rem .6rem; border-radius:.3rem; transition:border-color .15s, color .15s; }
+  .source-pill:hover { border-color:#10B98166; color:#10B981; }
+
+  .section-eyebrow { display:inline-flex; align-items:center; gap:.5rem; font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.2em; color:#10B981; }
+
+  /* ---- Autocomplete dropdown (Console patch bay) ---- */
+  .autocomplete-wrap { position:relative; }
+  .autocomplete-dropdown {
+    position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:30;
+    background:#161E28; border:1px solid #222D3B; border-radius:.375rem;
+    max-height:230px; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,.5);
+  }
+  .autocomplete-item {
+    display:block; width:100%; text-align:left; padding:.5rem .75rem; font-size:.82rem;
+    color:#D1D5DB; background:transparent; border:none; cursor:pointer; transition:.1s;
+  }
+  .autocomplete-item:hover, .autocomplete-item.active { background:rgba(16,185,129,.1); color:#10B981; }
+
+  /* ---- Live progress screen ---- */
+  .source-row { display:flex; align-items:center; gap:.65rem; padding:.6rem .75rem; border-radius:.375rem; border:1px solid #222D3B; background:#161E28; transition:border-color .2s, background-color .2s; }
+  .source-row.is-complete { border-color:rgba(16,185,129,.35); }
+  .source-row.is-searching { border-color:rgba(245,158,11,.35); }
+  .status-dot { width:9px; height:9px; border-radius:9999px; flex-shrink:0; background:#374151; }
+  .status-dot.pending { background:#374151; }
+  .status-dot.searching { background:#F59E0B; animation:dot-pulse 1s ease-in-out infinite; }
+  .status-dot.complete { background:#10B981; }
+  .status-dot.failed { background:#EF4444; }
+  @keyframes dot-pulse { 0%,100%{ opacity:1; box-shadow:0 0 0 0 rgba(245,158,11,.5);} 50%{ opacity:.55; box-shadow:0 0 0 4px rgba(245,158,11,0);} }
+  #processing-progress-track { background:#161E28; }
+  #processing-progress-bar { background:linear-gradient(90deg,#059669,#10B981); box-shadow:0 0 12px rgba(16,185,129,.5); }
+
+  /* ---- Results view: doc-type switcher / category pills ---- */
+  .doctype-btn {
+    display:flex; align-items:center; gap:.5rem; padding:.6rem 1rem; border-radius:.5rem;
+    border:1px solid #222D3B; background:#161E28; color:#9CA3AF; font-weight:600; font-size:.82rem;
+    transition:.15s; white-space:nowrap;
+  }
+  .doctype-btn:hover { border-color:#10B98166; color:#F3F4F6; }
+  .doctype-btn.active { border-color:#10B981; background:rgba(16,185,129,.12); color:#10B981; }
+  .doctype-btn .count-badge { font-family:'JetBrains Mono',monospace; font-size:10.5px; padding:.1rem .4rem; border-radius:9999px; background:rgba(255,255,255,.06); }
+  .doctype-btn.active .count-badge { background:rgba(16,185,129,.2); color:#10B981; }
+
+  .category-pill {
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.02em; white-space:nowrap;
+    padding:.45rem .85rem; border-radius:9999px; border:1px solid #222D3B; background:#161E28; color:#9CA3AF;
+    transition:.15s; flex-shrink:0;
+  }
+  .category-pill:hover { border-color:#10B98166; color:#F3F4F6; }
+  .category-pill.active { border-color:#10B981; background:rgba(16,185,129,.14); color:#10B981; }
+  .no-scrollbar::-webkit-scrollbar { display:none; }
+  .no-scrollbar { scrollbar-width:none; }
+
+  /* ---- Results view: histogram ---- */
+  .stat-chip { font-family:'JetBrains Mono',monospace; font-size:10.5px; letter-spacing:.04em; color:#9CA3AF; background:#161E28; border:1px solid #222D3B; padding:.3rem .65rem; border-radius:.35rem; }
+
+  /* ---- Results view: sticky advanced filter toolbar ---- */
+  .sticky-filter-bar { position:sticky; top:64px; z-index:20; }
+
+  /* ---- Evidence card: verb action badge ---- */
+  .verb-badge { font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:700; letter-spacing:.03em; color:#10B981; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.3); padding:.05rem .4rem; border-radius:.25rem; }
+
+  /* ---- Library view tabs ---- */
+  .lib-tab { padding:.6rem 1.1rem; border-radius:.5rem 0.5rem 0 0; font-weight:600; font-size:.82rem; color:#9CA3AF; border-bottom:2px solid transparent; transition:.15s; }
+  .lib-tab:hover { color:#F3F4F6; }
+  .lib-tab.active { color:#10B981; border-color:#10B981; }
+
+  @media print {
+    nav, .no-print { display:none !important; }
+    body { background:#fff !important; color:#000 !important; }
+    .view.hidden { display:none !important; }
+    #results-view { display:block !important; }
+    #results-view .bg-nx-panel, #results-view .bg-nx-bg, #results-view .bg-nx-card { background:#fff !important; border-color:#ccc !important; }
+    #results-view * { color:#000 !important; box-shadow:none !important; }
+    #results-view a { text-decoration:underline; }
+    .sticky-filter-bar { position:static !important; }
+    details summary { display:none !important; }
+    details > p { display:block !important; }
+    .gauge { background:#eee !important; border:2px solid #999; }
+  }
+</style>
+</head>
+<body class="bg-nx-bg text-slate-300 font-sans antialiased">
+
+<!-- ============================= NAV ============================= -->
+<nav class="sticky top-0 z-40 border-b border-nx-border bg-nx-panel/90 backdrop-blur no-print">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16 gap-4">
+    <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="showView('landing')">
+      <svg class="chip-logo" width="32" height="32" viewBox="0 0 64 64" fill="none">
+        <g stroke="#10B981" stroke-width="2">
+          <rect x="18" y="18" width="28" height="28" rx="2" class="chip-core"/>
+          <rect x="24" y="24" width="16" height="16" rx="1" fill="none"/>
+          <line x1="18" y1="24" x2="8" y2="24"/><line x1="18" y1="32" x2="8" y2="32"/><line x1="18" y1="40" x2="8" y2="40"/>
+          <line x1="46" y1="24" x2="56" y2="24"/><line x1="46" y1="32" x2="56" y2="32"/><line x1="46" y1="40" x2="56" y2="40"/>
+          <line x1="24" y1="18" x2="24" y2="8"/><line x1="32" y1="18" x2="32" y2="8"/><line x1="40" y1="18" x2="40" y2="8"/>
+          <line x1="24" y1="46" x2="24" y2="56"/><line x1="32" y1="46" x2="32" y2="56"/><line x1="40" y1="46" x2="40" y2="56"/>
+        </g>
+      </svg>
+      <div class="leading-tight">
+        <div class="font-extrabold tracking-tight text-sm sm:text-base text-nx-platinum">RAMANLINK<span class="text-nx-emerald">-ENG</span></div>
+        <div class="hidden lg:block text-[9.5px] tracking-[0.16em] text-nx-slate">LITERATURE &amp; PATENT RELATION ENGINE</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-0.5 sm:gap-1 overflow-x-auto">
+      <button data-nav="landing" onclick="showView('landing')" class="nav-link whitespace-nowrap">OVERVIEW</button>
+      <button data-nav="console" onclick="showView('console')" class="nav-link whitespace-nowrap">CONSOLE</button>
+      <button data-nav="results" onclick="showView('results')" class="nav-link whitespace-nowrap">RESULTS</button>
+      <button data-nav="library" onclick="showView('library')" class="nav-link whitespace-nowrap">LIBRARY</button>
+      <button data-nav="runs" onclick="showView('runs')" class="nav-link whitespace-nowrap">RUNS LOG</button>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div class="w-px h-6 bg-nx-border hidden sm:block"></div>
+      <div id="auth-area"></div>
+    </div>
+  </div>
+</nav>
+
+<!-- ============================= LANDING VIEW ============================= -->
+<main id="landing-view" class="view">
+
+  <!-- ---------- HERO ---------- -->
+  <section class="hero-shell border-b border-nx-border">
+    <img class="hero-photo" alt=""
+      src="https://source.unsplash.com/1920x1080/?engineering,laboratory,research,circuit"
+      onerror="this.remove()" />
+    <div class="hero-veil"></div>
+    <div class="absolute inset-0 blueprint-bg opacity-40"></div>
+
+    <div class="max-w-5xl mx-auto px-6 py-24 sm:py-36 text-center relative z-10">
+      <div class="section-eyebrow border border-nx-emerald/30 bg-nx-emerald/5 rounded-full px-4 py-1.5 mb-7">
+        <span class="w-1.5 h-1.5 rounded-full bg-nx-emerald animate-pulse"></span> CROSS-KEYWORD RELATION ENGINE
+      </div>
+      <h1 class="text-3xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-nx-platinum tracking-tight leading-[1.12]">
+        CROSS-KEYWORD LITERATURE &amp; PATENT<br class="hidden sm:block" />
+        RELATION ENGINE FOR <span class="text-nx-emerald">ALL ENGINEERING DISCIPLINES</span>
+      </h1>
+      <p class="mt-7 text-nx-slate max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
+        Mines all global engineering resources on a single dashboard. Aggregates research papers, patents,
+        literature reviews, and technology news with sentence-level predicate verification.
+      </p>
+      <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <button onclick="showView('console')" class="px-7 py-3.5 rounded bg-nx-emerald text-nx-bg font-bold text-sm tracking-wide glow-btn">
+          <i class="fa-solid fa-terminal mr-2"></i>LAUNCH CONSOLE
+        </button>
+        <button onclick="scrollToSection('sources-section')" class="px-7 py-3.5 rounded border border-nx-border text-slate-200 font-semibold text-sm tracking-wide hover:border-nx-emerald/50 hover:text-nx-emerald transition">
+          VIEW SOURCE REPOSITORIES
+        </button>
+      </div>
+
+      <div class="mt-14 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 tech-mono text-[11px] tracking-widest text-nx-slate">
+        <span><span class="text-nx-platinum font-bold">50</span> LIVE SOURCES</span>
+        <span class="hidden sm:inline text-nx-border">|</span>
+        <span><span class="text-nx-platinum font-bold">120+</span> ENGINEERING VERBS</span>
+        <span class="hidden sm:inline text-nx-border">|</span>
+        <span><span class="text-nx-platinum font-bold">7</span> DISCIPLINE CLUSTERS</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- 6 INNOVATION FEATURE CARDS ---------- -->
+  <section class="max-w-6xl mx-auto px-6 py-20 sm:py-24">
+    <div class="text-center mb-14">
+      <div class="section-eyebrow justify-center mb-3">INNOVATION STACK</div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-nx-platinum tracking-tight">What Makes a Sweep Different</h2>
+    </div>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-timeline"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Chronological Origin Scan <span class="text-nx-slate font-normal">(T<sub>min</sub> &rarr; T<sub>max</sub>)</span></h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Identifies initial year of discovery (T<sub>min</sub>)</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Tracks evolution to recent literature (T<sub>max</sub>)</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Automatically detects historical milestones</li>
+        </ul>
+      </div>
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-brain"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Sentence-Level NLP Predicate Verification</h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>120+ active engineering action verbs</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Algorithmic confidence scoring</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Exact highlighted citation sentences</li>
+        </ul>
+      </div>
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-sitemap"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Multi-Domain Application Categorization</h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Automated sub-discipline classification</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>1-click faceting across technical verticals</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Streamlined application matching</li>
+        </ul>
+      </div>
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-stamp"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Global &amp; Indian Patent Mining</h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Deep search on InPASS &amp; international offices</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Priority date &amp; claims extraction</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Assignee &amp; patent identification tracking</li>
+        </ul>
+      </div>
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-newspaper"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Literature Review &amp; Tech News Aggregation</h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Segregated review-level synthesis</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Live technology bulletins and releases</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Comprehensive research landscape view</li>
+        </ul>
+      </div>
+
+      <div class="feature-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-satellite-dish"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-3">Real-Time Non-Blocking Telemetry</h3>
+        <ul class="space-y-2 text-sm text-nx-slate leading-relaxed">
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Parallel async sweeping across 40 sources</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Per-database ms latency tracking</li>
+          <li class="flex gap-2"><i class="fa-solid fa-check text-nx-emerald mt-1 text-[11px]"></i>Complete transparent execution metrics</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ---------- PROBLEM VS SOLUTION ---------- -->
+  <section class="border-y border-nx-border bg-nx-panel/40">
+    <div class="max-w-6xl mx-auto px-6 py-20 sm:py-24">
+      <div class="text-center mb-14">
+        <div class="section-eyebrow justify-center mb-3">BEFORE / AFTER</div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-nx-platinum tracking-tight">The Problem <span class="text-nx-emerald">/</span> The Solution</h2>
+        <p class="text-nx-slate text-sm max-w-xl mx-auto mt-3">Manual multi-website PDF hunting, versus one unified cross-keyword relation engine.</p>
+      </div>
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="p-7 rounded-lg border border-nx-red/30 bg-nx-red/5">
+          <div class="flex items-center gap-2 font-bold text-xs tracking-widest text-nx-red mb-5">
+            <i class="fa-solid fa-triangle-exclamation"></i>THE OLD WAY — MANUAL RESEARCH
+          </div>
+          <ul class="space-y-4 text-sm text-slate-400 leading-relaxed">
+            <li class="flex gap-3"><i class="fa-solid fa-xmark text-nx-red mt-1"></i>Manually opening 40+ separate journal, patent, and news portals per research question, one tab at a time.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-xmark text-nx-red mt-1"></i>Downloading and skimming stacks of PDFs just to confirm two concepts are genuinely related, not just co-mentioned.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-xmark text-nx-red mt-1"></i>Incompatible query syntax and export formats across academic and patent search portals.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-xmark text-nx-red mt-1"></i>No visibility into when a technical relationship first emerged or how it evolved over time.</li>
+          </ul>
+        </div>
+        <div class="p-7 rounded-lg border border-nx-emerald/30 bg-nx-emerald/5">
+          <div class="flex items-center gap-2 font-bold text-xs tracking-widest text-nx-emerald mb-5">
+            <i class="fa-solid fa-circle-check"></i>THE RAMANLINK-ENG WAY — ONE SWEEP
+          </div>
+          <ul class="space-y-4 text-sm text-slate-300 leading-relaxed">
+            <li class="flex gap-3"><i class="fa-solid fa-check text-nx-emerald mt-1"></i>One query sweeps all 50 international, national, patent, review, and news sources in parallel.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-check text-nx-emerald mt-1"></i>Sentence-level NLP verification confirms an actual engineering predicate links the two concepts — not just proximity.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-check text-nx-emerald mt-1"></i>Every result is normalized into one schema and exportable as PDF, CSV, JSON, BibTeX, or RIS.</li>
+            <li class="flex gap-3"><i class="fa-solid fa-check text-nx-emerald mt-1"></i>Origin year through latest year is computed automatically for every relation.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- SOURCE ARRAY ---------- -->
+  <section id="sources-section" class="max-w-6xl mx-auto px-6 py-20 sm:py-24">
+    <div class="text-center mb-14">
+      <div class="section-eyebrow justify-center mb-3">SOURCE REPOSITORIES</div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-nx-platinum tracking-tight">50 Sources, Swept in Parallel</h2>
+      <p class="text-nx-slate text-sm max-w-xl mx-auto mt-3">Every correlation run fans out across four repository classes simultaneously.</p>
+    </div>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+
+      <div class="source-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-globe"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-1">International Research Papers</h3>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-4">16 SOURCES</div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="source-pill">Google Scholar</span><span class="source-pill">arXiv</span><span class="source-pill">IEEE Xplore</span><span class="source-pill">ACM</span>
+          <span class="source-pill">ScienceDirect</span><span class="source-pill">SpringerLink</span><span class="source-pill">DBLP</span>
+          <span class="source-pill">Crossref</span><span class="source-pill">DOAJ</span><span class="source-pill">OpenAlex</span>
+          <span class="source-pill">Semantic Scholar</span><span class="source-pill">Wiley</span><span class="source-pill">PLOS ONE</span>
+          <span class="source-pill">MDPI</span><span class="source-pill">CORE</span><span class="source-pill">OpenAIRE</span>
+        </div>
+      </div>
+
+      <div class="source-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-landmark"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-1">National (Indian) Research Papers</h3>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-4">10 SOURCES</div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="source-pill">Shodhganga</span><span class="source-pill">CSIR-NIScPR</span><span class="source-pill">Sadhana</span>
+          <span class="source-pill">DRDO/DESIDOC</span><span class="source-pill">Current Science</span><span class="source-pill">IISc ePrints</span>
+          <span class="source-pill">INSA</span><span class="source-pill">UGC CARE</span><span class="source-pill">NDLI</span>
+          <span class="source-pill">IASc</span>
+        </div>
+      </div>
+
+      <div class="source-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-stamp"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-1">Global &amp; Indian Patent Repositories</h3>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-4">11 SOURCES</div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="source-pill">Indian Patent Office</span><span class="source-pill">InPASS</span><span class="source-pill">Google Patents</span><span class="source-pill">Espacenet</span>
+          <span class="source-pill">USPTO</span><span class="source-pill">WIPO</span><span class="source-pill">JPO</span>
+          <span class="source-pill">Lens.org</span><span class="source-pill">FreePatents</span><span class="source-pill">CIPO</span>
+          <span class="source-pill">IP Australia</span>
+        </div>
+      </div>
+
+      <div class="source-card bg-nx-card border border-nx-border rounded-lg p-6">
+        <div class="w-11 h-11 rounded-lg bg-nx-emerald/10 border border-nx-emerald/30 flex items-center justify-center text-nx-emerald mb-4">
+          <i class="fa-solid fa-newspaper"></i>
+        </div>
+        <h3 class="font-bold text-nx-platinum text-sm tracking-wide mb-1">Literature Reviews &amp; Tech News</h3>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-4">13 SOURCES</div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="source-pill">Annual Reviews</span><span class="source-pill">IEEE Reviews</span><span class="source-pill">ACM Surveys</span>
+          <span class="source-pill">Nature Reviews Open</span><span class="source-pill">ScienceDirect Reviews</span><span class="source-pill">IEEE Spectrum</span>
+          <span class="source-pill">MIT Tech Review</span><span class="source-pill">ScienceDaily</span><span class="source-pill">ACM TechNews</span>
+          <span class="source-pill">Phys.org</span><span class="source-pill">TechXplore</span><span class="source-pill">The Engineer UK</span>
+          <span class="source-pill">EurekAlert</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ---------- INSTITUTIONAL FOOTER ---------- -->
+  <footer class="border-t border-nx-border bg-nx-panel/60 no-print">
+    <div class="max-w-6xl mx-auto px-6 py-14 grid sm:grid-cols-3 gap-10">
+      <div>
+        <div class="flex items-center gap-2 mb-3">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+            <g stroke="#10B981" stroke-width="2.5">
+              <rect x="18" y="18" width="28" height="28" rx="2" fill="#10B981" fill-opacity=".12"/>
+              <rect x="24" y="24" width="16" height="16" rx="1" fill="none"/>
+              <line x1="18" y1="32" x2="8" y2="32"/><line x1="46" y1="32" x2="56" y2="32"/>
+              <line x1="32" y1="18" x2="32" y2="8"/><line x1="32" y1="46" x2="32" y2="56"/>
+            </g>
+          </svg>
+          <span class="font-extrabold tracking-tight text-nx-platinum">RAMANLINK<span class="text-nx-emerald">-ENG</span></span>
+        </div>
+        <p class="text-sm text-nx-slate leading-relaxed max-w-xs">
+          A cross-keyword literature &amp; patent relation engine built for every engineering discipline,
+          from an idea's first citation to its latest patent filing.
+        </p>
+      </div>
+
+      <div>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-3">CAMPUS ADDRESS</div>
+        <address class="not-italic text-sm text-slate-400 leading-relaxed">
+          ADT Baramati Research Campus<br/>
+          Baramati, Pune District<br/>
+          Maharashtra 413102, India
+        </address>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mt-5 mb-2">CONTACT</div>
+        <a href="mailto:adtbaramatiresearch@gmail.com" class="text-sm text-nx-emerald hover:text-nx-platinum transition break-all">adtbaramatiresearch@gmail.com</a>
+      </div>
+
+      <div>
+        <div class="tech-mono text-[10px] tracking-widest text-nx-slate mb-3">CONNECT</div>
+        <div class="flex items-center gap-3">
+          <a href="#" aria-label="Twitter / X" class="w-9 h-9 rounded-lg border border-nx-border flex items-center justify-center text-nx-slate hover:text-nx-emerald hover:border-nx-emerald/40 transition"><i class="fa-brands fa-x-twitter"></i></a>
+          <a href="#" aria-label="LinkedIn" class="w-9 h-9 rounded-lg border border-nx-border flex items-center justify-center text-nx-slate hover:text-nx-emerald hover:border-nx-emerald/40 transition"><i class="fa-brands fa-linkedin-in"></i></a>
+          <a href="#" aria-label="GitHub" class="w-9 h-9 rounded-lg border border-nx-border flex items-center justify-center text-nx-slate hover:text-nx-emerald hover:border-nx-emerald/40 transition"><i class="fa-brands fa-github"></i></a>
+          <a href="mailto:adtbaramatiresearch@gmail.com" aria-label="Email" class="w-9 h-9 rounded-lg border border-nx-border flex items-center justify-center text-nx-slate hover:text-nx-emerald hover:border-nx-emerald/40 transition"><i class="fa-solid fa-envelope"></i></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="border-t border-nx-border">
+      <div class="max-w-6xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-nx-slate">
+        <span>&copy; <span id="footer-year"></span> RAMANLINK-ENG. All rights reserved.</span>
+        <span class="tech-mono">Ideated by ADT Baramati Research Team</span>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<!-- ============================= CONSOLE VIEW ============================= -->
+<main id="console-view" class="view hidden">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-14">
+    <div class="text-center mb-8">
+      <div class="section-eyebrow justify-center mb-2">PATCH BAY</div>
+      <h2 class="text-2xl font-extrabold text-nx-platinum tracking-tight">Patch In a Correlation</h2>
+      <p class="text-sm text-nx-slate mt-2">Channel A is required. Add Channel B to correlate two concepts with sentence-level NLP verification.</p>
+    </div>
+
+    <div class="bg-nx-panel border border-nx-border rounded-lg p-6 sm:p-7 no-print">
+      <div class="mb-5">
+        <div class="tech-mono text-xs tracking-widest text-slate-400"><i class="fa-solid fa-plug mr-2 text-nx-emerald"></i>CORRELATION INPUTS</div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="autocomplete-wrap">
+          <label class="patch-label">CHANNEL A <span class="text-nx-red">*</span></label>
+          <input id="input-channel-a" type="text" placeholder="e.g. graphene" autocomplete="off" class="patch-input" />
+          <div id="suggest-dropdown-a" class="autocomplete-dropdown hidden"></div>
+        </div>
+        <div class="autocomplete-wrap">
+          <label class="patch-label">CHANNEL B <span class="text-slate-600">(optional)</span></label>
+          <input id="input-channel-b" type="text" placeholder="e.g. battery" autocomplete="off" class="patch-input" />
+          <div id="suggest-dropdown-b" class="autocomplete-dropdown hidden"></div>
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4 mt-4">
+        <div>
+          <label class="patch-label">ROWS PER SOURCE</label>
+          <input id="input-rows" type="number" min="1" max="200" value="25" class="patch-input" />
+        </div>
+        <div class="flex items-end pb-2.5">
+          <label class="toggle-row">
+            <input id="chk-patents" type="checkbox" checked class="toggle-checkbox" />
+            <span>PATENTS &amp; STANDARDS SWEEP</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-6 mt-6 pt-6 border-t border-nx-border">
+        <label class="toggle-row">
+          <input id="chk-bypass-cache" type="checkbox" class="toggle-checkbox" />
+          <span>BYPASS CACHE</span>
+        </label>
+
+        <button id="btn-run-correlation" onclick="handleRunCorrelation()" class="ml-auto px-7 py-3.5 rounded bg-nx-emerald text-nx-bg font-bold text-sm tracking-wide glow-btn flex items-center gap-2">
+          <i class="fa-solid fa-bolt"></i> RUN CORRELATION
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============================= LIVE PROGRESS VIEW ============================= -->
+<main id="processing-view" class="view hidden no-print">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-14">
+    <div class="text-center mb-9">
+      <div class="section-eyebrow justify-center mb-2"><span class="w-1.5 h-1.5 rounded-full bg-nx-amber animate-pulse"></span> LIVE SWEEP IN PROGRESS</div>
+      <h2 id="processing-keywords" class="text-2xl sm:text-3xl font-extrabold text-nx-platinum tracking-tight">Channel A &times; Channel B</h2>
+      <p class="text-sm text-nx-slate mt-2">Sweeping <span id="processing-total-sources" class="tech-mono text-nx-platinum">50</span> sources in parallel&hellip;</p>
+    </div>
+
+    <div id="processing-progress-track" class="rounded-full p-1 mb-2">
+      <div id="processing-progress-bar" class="h-2.5 rounded-full transition-all duration-300 ease-out" style="width:2%"></div>
+    </div>
+    <div class="flex items-center justify-between tech-mono text-[11px] text-nx-slate mb-8">
+      <span id="processing-progress-count">0 / 50 sources resolved</span>
+      <span id="processing-elapsed">0.0s elapsed</span>
+    </div>
+
+    <div id="processing-source-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+  </div>
+</main>
+
+<!-- ============================= RUNS LOG VIEW ============================= -->
+<main id="runs-view" class="view hidden">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="font-mono text-lg text-white font-bold tracking-wide"><i class="fa-solid fa-clock-rotate-left text-nx-cyan mr-2"></i>RUNS LOG</h2>
+      <span id="runs-demo-badge" class="hidden font-mono text-[10px] tracking-widest text-nx-amber border border-nx-amber/40 bg-nx-amber/10 px-2 py-1 rounded"><i class="fa-solid fa-flask mr-1"></i>DEMO MODE — SIMULATED HISTORY</span>
+    </div>
+    <div class="bg-nx-panel border border-nx-border rounded-lg overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left text-[11px] font-mono tracking-widest text-slate-500 border-b border-nx-border">
+            <th class="px-4 py-3">CHANNELS</th>
+            <th class="px-4 py-3">RAN DATE</th>
+            <th class="px-4 py-3">KEPT</th>
+            <th class="px-4 py-3">HIGH CONF</th>
+            <th class="px-4 py-3">RELATIONS</th>
+            <th class="px-4 py-3">TIME</th>
+            <th class="px-4 py-3 text-right">ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody id="runs-table-body"></tbody>
+      </table>
+      <div id="runs-empty" class="hidden text-center text-slate-500 text-sm py-14">
+        <i class="fa-solid fa-inbox text-2xl mb-3 block text-slate-700"></i>
+        No runs yet. Launch a correlation from the Console.
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============================= RESULTS VIEW ============================= -->
+<main id="results-view" class="view hidden">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+
+    <!-- Empty state -->
+    <div id="results-empty-state" class="text-center text-slate-500 text-sm py-24 border border-dashed border-nx-border rounded-lg">
+      <i class="fa-solid fa-satellite-dish text-3xl mb-3 block text-slate-700"></i>
+      No results yet. <button onclick="showView('console')" class="text-nx-emerald hover:underline">Patch in a correlation</button> to populate this dossier.
+    </div>
+
+    <div id="results-content" class="hidden space-y-5">
+
+      <!-- ============ SECTION 1: Executive Dossier & Telemetry ============ -->
+      <div class="bg-nx-panel border border-nx-border rounded-lg p-5 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+          <div>
+            <div class="section-eyebrow mb-1.5">EXECUTIVE DOSSIER</div>
+            <h2 id="dossier-keywords" class="text-xl sm:text-2xl font-extrabold text-nx-platinum tracking-tight"></h2>
+          </div>
+          <span id="results-demo-badge" class="hidden tech-mono text-[10px] tracking-widest text-nx-amber border border-nx-amber/40 bg-nx-amber/10 px-2 py-1 rounded"><i class="fa-solid fa-flask mr-1"></i>DEMO MODE — SIMULATED DATA</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div class="bg-nx-card border border-nx-border rounded-lg p-3.5">
+            <div class="text-[10px] tech-mono tracking-widest text-nx-slate mb-1">ORIGIN YEAR (T<sub>min</sub>)</div>
+            <div id="dossier-origin-year" class="text-lg font-bold text-nx-platinum tech-mono">—</div>
+          </div>
+          <div class="bg-nx-card border border-nx-border rounded-lg p-3.5">
+            <div class="text-[10px] tech-mono tracking-widest text-nx-slate mb-1">LATEST YEAR (T<sub>max</sub>)</div>
+            <div id="dossier-latest-year" class="text-lg font-bold text-nx-platinum tech-mono">—</div>
+          </div>
+          <div class="bg-nx-card border border-nx-border rounded-lg p-3.5">
+            <div class="text-[10px] tech-mono tracking-widest text-nx-slate mb-1">TOTAL SOURCES QUERIED</div>
+            <div id="dossier-sources-queried" class="text-lg font-bold text-nx-platinum tech-mono">—</div>
+          </div>
+          <div class="bg-nx-card border border-nx-border rounded-lg p-3.5">
+            <div class="text-[10px] tech-mono tracking-widest text-nx-slate mb-1">DOMINANT LINKING VERBS</div>
+            <div id="dossier-dominant-verbs" class="flex flex-wrap gap-1 mt-0.5"></div>
+          </div>
+        </div>
+
+        <!-- 8-metric telemetry board -->
+        <div id="telemetry-grid" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 mb-6"></div>
+
+        <!-- Quick export bar -->
+        <div class="flex flex-wrap items-center gap-2 pt-5 border-t border-nx-border no-print">
+          <button onclick="exportRun('pdf')" class="action-btn"><i class="fa-solid fa-file-pdf"></i> DOWNLOAD A4 PDF</button>
+          <button onclick="exportRun('csv')" class="action-btn"><i class="fa-solid fa-file-csv"></i> CSV</button>
+          <button onclick="exportRun('json')" class="action-btn"><i class="fa-solid fa-file-code"></i> JSON</button>
+          <button onclick="exportRun('bibtex')" class="action-btn"><i class="fa-solid fa-book"></i> BIBTEX</button>
+          <button onclick="exportRun('ris')" class="action-btn"><i class="fa-solid fa-quote-right"></i> RIS</button>
+          <button onclick="rebuildScan()" class="action-btn ml-auto"><i class="fa-solid fa-arrows-rotate"></i> REBUILD SCAN</button>
+        </div>
+      </div>
+
+      <!-- ============ SECTION 2: Doc-Type Switcher ============ -->
+      <div id="doctype-switcher" class="flex flex-wrap gap-2 no-print"></div>
+
+      <!-- ============ SECTION 3: Application Category Pills ============ -->
+      <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 no-print"></div>
+
+      <!-- ============ SECTION 4: Publication Year Histogram ============ -->
+      <div class="bg-nx-panel border border-nx-border rounded-lg p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="tech-mono text-xs tracking-widest text-slate-400"><i class="fa-solid fa-chart-column mr-2 text-nx-emerald"></i>PUBLICATION YEAR HISTOGRAM</div>
+          <div class="flex flex-wrap gap-2">
+            <span class="stat-chip">MEDIAN <span id="hist-median" class="text-nx-platinum font-bold"></span></span>
+            <span class="stat-chip">NEWEST <span id="hist-newest" class="text-nx-emerald font-bold"></span></span>
+            <span class="stat-chip">OLDEST <span id="hist-oldest" class="text-nx-slate font-bold"></span></span>
+            <span class="stat-chip">LAST 5 YEARS <span id="hist-last5" class="text-nx-amber font-bold"></span></span>
+          </div>
+        </div>
+        <div id="histogram-chart"></div>
+        <div id="histogram-active-filter" class="hidden mt-3 text-xs text-nx-emerald tech-mono">
+          Filtered to <span id="histogram-active-year" class="font-bold"></span> &middot;
+          <button onclick="clearYearFilter()" class="underline hover:text-nx-platinum">clear</button>
+        </div>
+      </div>
+
+      <!-- ============ SECTION 5: Sticky Advanced Filter Toolbar ============ -->
+      <div class="sticky-filter-bar bg-nx-panel border border-nx-border rounded-lg p-4 no-print">
+        <div class="grid lg:grid-cols-6 gap-3">
+          <div>
+            <label class="patch-label">CONFIDENCE TIER</label>
+            <select id="filter-tier" class="patch-select">
+              <option value="all">All</option>
+              <option value="HIGH">High only</option>
+              <option value="MODERATE">Moderate only</option>
+              <option value="LOW">Low only</option>
+            </select>
+          </div>
+          <div>
+            <label class="patch-label">EVIDENCE TYPE</label>
+            <select id="filter-evidence" class="patch-select">
+              <option value="any">Any</option>
+              <option value="Same sentence">Same sentence</option>
+              <option value="Adjacent sentences">Adjacent sentences</option>
+              <option value="Same document">Same document</option>
+              <option value="partial">Partial</option>
+            </select>
+          </div>
+          <div>
+            <label class="patch-label">SOURCE</label>
+            <select id="filter-source" class="patch-select">
+              <option value="">All Sources</option>
+            </select>
+          </div>
+          <div>
+            <label class="patch-label">MIN CONFIDENCE</label>
+            <div class="patch-input !p-0 flex items-center">
+              <input id="filter-min-confidence" type="number" min="0" max="100" value="0" class="flex-1 bg-transparent px-3 py-2 outline-none min-w-0" />
+              <span class="text-slate-500 tech-mono text-xs pr-3">%</span>
+            </div>
+          </div>
+          <div class="lg:col-span-2">
+            <label class="patch-label">FILTER TEXT</label>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+              <input id="filter-text" type="text" placeholder="Search title, authors, snippet..." class="patch-input pl-8" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-nx-border">
+          <div class="flex items-center gap-2">
+            <label class="patch-label mb-0">SORT BY</label>
+            <select id="filter-sort" class="patch-select">
+              <option value="newest">Newest &rarr; Oldest</option>
+              <option value="oldest">Oldest &rarr; Newest</option>
+              <option value="confidence">Confidence</option>
+              <option value="PASSED_GATE">Passed Gate (High Relational Match)</option>
+              <option value="cited">Most Cited</option>
+              <option value="title">Title</option>
+            </select>
+          </div>
+          <button onclick="resetFilters()" class="action-btn"><i class="fa-solid fa-rotate-left"></i> RESET FILTERS</button>
+        </div>
+      </div>
+
+      <!-- ============ SECTION 6: Scored Evidence Cards Stream ============ -->
+      <div id="results-stream" class="space-y-4"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============================= LIBRARY VIEW ============================= -->
+<main id="library-view" class="view hidden">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <h2 class="text-xl font-extrabold text-nx-platinum tracking-tight"><i class="fa-solid fa-bookmark text-nx-emerald mr-2"></i>LIBRARY</h2>
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+        <input id="library-search" type="text" placeholder="Search saved items..." class="patch-input pl-8 sm:!w-72" />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1 border-b border-nx-border mb-5 overflow-x-auto no-scrollbar">
+      <button data-lib-tab="all" onclick="switchLibraryTab('all')" class="lib-tab active">All <span id="lib-tab-count-all" class="tech-mono text-[10px]"></span></button>
+      <button data-lib-tab="PAPER" onclick="switchLibraryTab('PAPER')" class="lib-tab">Papers <span id="lib-tab-count-PAPER" class="tech-mono text-[10px]"></span></button>
+      <button data-lib-tab="PATENT" onclick="switchLibraryTab('PATENT')" class="lib-tab">Patents <span id="lib-tab-count-PATENT" class="tech-mono text-[10px]"></span></button>
+      <button data-lib-tab="NEWS" onclick="switchLibraryTab('NEWS')" class="lib-tab">News &amp; Reviews <span id="lib-tab-count-NEWS" class="tech-mono text-[10px]"></span></button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 mb-5 no-print">
+      <button onclick="exportLibrary('csv')" class="action-btn"><i class="fa-solid fa-file-csv"></i> CSV</button>
+      <button onclick="exportLibrary('json')" class="action-btn"><i class="fa-solid fa-file-code"></i> JSON</button>
+      <button onclick="exportLibrary('bibtex')" class="action-btn"><i class="fa-solid fa-book"></i> BIBTEX</button>
+      <button onclick="exportLibrary('ris')" class="action-btn"><i class="fa-solid fa-quote-right"></i> RIS</button>
+    </div>
+
+    <div id="library-stream" class="space-y-4"></div>
+    <div id="library-empty" class="hidden text-center text-slate-500 text-sm py-20 border border-dashed border-nx-border rounded-lg">
+      <i class="fa-solid fa-bookmark text-3xl mb-3 block text-slate-700"></i>
+      No saved records yet. Bookmark records from the Results view to build your library.
+    </div>
+  </div>
+</main>
+
+<!-- ============================= AUTH MODAL ============================= -->
+<div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 no-print">
+  <div class="bg-nx-panel border border-nx-border rounded-lg w-full max-w-md p-6 relative">
+    <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-slate-500 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+
+    <div class="flex gap-1 mb-6 bg-black/30 rounded p-1">
+      <button id="tab-login" onclick="switchAuthTab('login')" class="auth-tab active">LOG IN</button>
+      <button id="tab-register" onclick="switchAuthTab('register')" class="auth-tab">REGISTER</button>
+    </div>
+
+    <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
+      <div>
+        <label class="patch-label">EMAIL</label>
+        <input required type="email" id="login-email" class="patch-input" />
+      </div>
+      <div>
+        <label class="patch-label">PASSWORD</label>
+        <input required type="password" id="login-password" class="patch-input" />
+      </div>
+      <button type="submit" class="w-full py-3 rounded bg-nx-cyan text-nx-bg font-mono font-bold text-sm tracking-wide glow-btn">LOG IN</button>
+    </form>
+
+    <form id="form-register" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+      <div>
+        <label class="patch-label">FULL NAME</label>
+        <input required type="text" id="register-name" class="patch-input" />
+      </div>
+      <div>
+        <label class="patch-label">EMAIL</label>
+        <input required type="email" id="register-email" class="patch-input" />
+      </div>
+      <div>
+        <label class="patch-label">PASSWORD</label>
+        <input required type="password" minlength="8" id="register-password" class="patch-input" />
+      </div>
+      <div>
+        <label class="patch-label">ENGINEERING DISCIPLINE</label>
+        <input required type="text" id="register-field" placeholder="e.g. Mechanical Engineering" class="patch-input" />
+      </div>
+      <button type="submit" class="w-full py-3 rounded bg-nx-cyan text-nx-bg font-mono font-bold text-sm tracking-wide glow-btn">CREATE ACCOUNT</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============================= CONFIRM MODAL ============================= -->
+<div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 no-print">
+  <div class="bg-nx-panel border border-nx-border rounded-lg w-full max-w-sm p-6">
+    <p id="confirm-message" class="text-sm text-slate-300 mb-6"></p>
+    <div class="flex justify-end gap-3">
+      <button onclick="closeConfirmModal()" class="action-btn">CANCEL</button>
+      <button id="confirm-ok-btn" class="px-4 py-2 rounded bg-nx-red text-white font-mono text-xs font-bold tracking-wide">CONFIRM</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= TOASTS ============================= -->
+<div id="toast-container" class="fixed bottom-4 right-4 z-[60] space-y-2 no-print"></div>
+
+<script>
+/* ============================================================
+   CONFIG
+   ============================================================ */
+const API_BASE = 'http://localhost:8000/api';
+const TOKEN_KEY = 'ramanlinkeng_token';
+const USER_KEY = 'ramanlinkeng_user';
+const LIBRARY_KEY = 'ramanlinkeng_library';
+
+// The exact 50 scraper source_name values the backend reports (see
+// backend/app/services/scrapers/{international_papers,national_papers,patent_engine,news_engine}.py)
+// so live SSE source-progress events line up with the rows rendered here.
+const INTERNATIONAL_PAPER_SOURCES = [
+  'arXiv', 'IEEE Xplore', 'ACM Digital Library', 'ScienceDirect', 'SpringerLink',
+  'DBLP', 'Crossref', 'DOAJ', 'OpenAlex', 'Semantic Scholar',
+  'Wiley Online Library', 'PLOS ONE', 'MDPI', 'CORE UK', 'OpenAIRE', 'Google Scholar',
+];
+const NATIONAL_PAPER_SOURCES = [
+  'Shodhganga', 'CSIR-NIScPR (NOPR)', 'Sadhana (IAS)', 'DRDO DESIDOC', 'Current Science India',
+  'IISc ePrints', 'INSA Journals', 'UGC-CARE', 'NDLI', 'IAS Repository',
+];
+const PATENT_SOURCE_LIST = [
+  'InPASS', 'Indian Patent Office', 'Google Patents', 'Espacenet', 'USPTO', 'WIPO PATENTSCOPE',
+  'JPO Patent Registry', 'Lens.org', 'FreePatentsOnline', 'CIPO Canada', 'IP Australia',
+];
+const REVIEW_NEWS_SOURCES = [
+  'Annual Reviews', 'IEEE Reviews', 'ACM Computing Surveys', 'Nature Tech Reviews', 'ScienceDirect Reviews',
+  'IEEE Spectrum', 'MIT Technology Review', 'ScienceDaily', 'ACM TechNews', 'Phys.org',
+  'TechXplore', 'The Engineer UK', 'EurekAlert Engineering',
+];
+const FULL_SOURCE_ROSTER = [
+  ...INTERNATIONAL_PAPER_SOURCES, ...NATIONAL_PAPER_SOURCES, ...PATENT_SOURCE_LIST, ...REVIEW_NEWS_SOURCES,
+];
+const PATENT_SOURCES = new Set(PATENT_SOURCE_LIST);
+const REVIEW_SOURCE_NAMES = new Set([
+  'Annual Reviews', 'IEEE Reviews', 'ACM Computing Surveys', 'Nature Tech Reviews', 'ScienceDirect Reviews',
+]);
+const TIER_COLOR = { HIGH: '#10B981', MODERATE: '#F59E0B', LOW: '#9CA3AF' };
+const TIER_TEXT_CLASS = { HIGH: 'text-nx-green', MODERATE: 'text-nx-amber', LOW: 'text-nx-gray' };
+const RELATION_EVIDENCE = new Set(['Same sentence', 'Adjacent sentences']);
+const DOC_TYPE_LABELS = { PAPER: 'Research Papers', PATENT: 'Patents', REVIEW: 'Literature Reviews', NEWS: 'News' };
+const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  token: localStorage.getItem(TOKEN_KEY) || null,
+  user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
+  currentView: 'landing',
+
+  // Console -> Live Progress -> Results pipeline
+  pendingParams: null,       // { channelA, channelB, rows, bypassCache } for the in-flight/last sweep
+  sourceProgress: {},        // { [sourceName]: { status, latencyMs, recordsCount, evidenceCount } }
+  sourcesResolved: 0,
+  streamStartedAt: 0,
+  streamTimerHandle: null,
+
+  currentRun: null,          // run summary (telemetry) - either real SearchRunDoc or a mock run
+  dossier: null,             // { records: {papers,patents,reviews,news}, histogram, verbs, sourcesQueried }
+  isMockRun: false,
+
+  // Results view filter/facet state
+  activeDocType: null,       // null = all, else 'PAPER' | 'PATENT' | 'REVIEW' | 'NEWS'
+  activeCategory: null,      // null = all, else an applicationCategory string
+  activeYear: null,          // null = all, else a publicationYear number
+
+  allRuns: [],
+  runsIsMock: false,
+
+  library: JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]'), // array of full saved record objects
+  libraryActiveTab: 'all',
+
+  recordIndex: {},           // recordLibraryKey(r) -> r, for every record ever rendered this session
+};
+let confirmCallback = null;
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return '—';
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' }) + ' ' +
+         d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function debounce(fn, delay = 250) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), delay); };
+}
+
+function toast(message, type = 'info') {
+  const colors = { info: '#10B981', success: '#10B981', error: '#EF4444', warn: '#F59E0B' };
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.borderLeft = `3px solid ${colors[type] || colors.info}`;
+  el.textContent = message;
+  $('#toast-container').appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 300);
+  }, 3800);
+}
+
+function isNetworkError(err) { return err instanceof TypeError; }
+
+function authHeaders() {
+  return state.token ? { 'Authorization': `Bearer ${state.token}` } : {};
+}
+
+async function apiFetch(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(options.headers || {}) },
+  });
+  let body = null;
+  try { body = await response.json(); } catch (_) { /* empty body, e.g. 204 */ }
+  if (!response.ok) {
+    const err = new Error((body && body.detail) || `Request failed (${response.status})`);
+    err.status = response.status;
+    err.body = body;
+    throw err;
+  }
+  return body;
+}
+
+/* ============================================================
+   MOCK DATA — high-quality fallback when the backend is unreachable
+   ============================================================ */
+const MOCK_VERTICALS = [
+  'Computer Architecture & Edge Computing', 'Machine Learning Systems & Neural Optimization',
+  'Wireless Telemetry & Embedded IoT', 'Power Electronics & Renewable Energy Systems',
+  'Robotics, Autonomous Systems & Control', 'Advanced Materials & Nanotechnology',
+  'Structural Mechanics & Civil Infrastructure', 'Cybersecurity, Cryptography & Systems Safety',
+];
+const MOCK_VERBS = ['accelerates', 'optimizes', 'integrates', 'modulates', 'synthesizes', 'validates', 'enhances', 'stabilizes', 'quantizes', 'catalyzes'];
+const MOCK_AUTHOR_POOL = ['A. Rao', 'J. Kim', 'M. Fischer', 'S. Iyer', 'L. Zhang', 'P. Novak', 'T. Brar', 'E. Osei', 'R. Castillo', 'N. Watanabe'];
+const MOCK_ASSIGNEE_POOL = ['Innotek Systems Pvt. Ltd.', 'Vertex Materials Corp.', 'Helios Dynamics Inc.', 'Bharat Precision Labs', 'Quantis Engineering GmbH', 'Meridian Robotics Co.'];
+
+function cap(s) { return (s || '').replace(/\b\w/g, (c) => c.toUpperCase()); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function mockTitle(a, b) {
+  const templates = [
+    `${cap(a)}-Enhanced ${cap(b || 'System')} Architectures: A Comparative Study`,
+    `Optimizing ${cap(b || 'Performance')} through ${cap(a)} Integration`,
+    `Towards Scalable ${cap(a)} for Next-Generation ${cap(b || 'Engineering Systems')}`,
+    `A Survey of ${cap(a)} Techniques in ${cap(b || 'Applied Engineering')}`,
+    `${cap(a)} Meets ${cap(b || 'Design Automation')}: Emerging Methods`,
+    `Robust ${cap(b || a)} Design Using ${cap(a)}-Based Modulation`,
+  ];
+  return pick(templates);
+}
+
+function mockSentence(a, b, verb) {
+  if (b) return `The proposed ${a} framework ${verb} the underlying ${b} subsystem, yielding measurable gains in overall efficiency.`;
+  return `This work ${verb} the ${a} pipeline to deliver consistent performance improvements across benchmark configurations.`;
+}
+
+function sourceDocType(source) {
+  if (PATENT_SOURCES.has(source)) return 'PATENT';
+  if (REVIEW_SOURCE_NAMES.has(source)) return 'REVIEW';
+  if (REVIEW_NEWS_SOURCES.includes(source)) return 'NEWS';
+  return 'PAPER';
+}
+
+function generateMockRecords(a, b, rows) {
+  const count = Math.min(Math.max(rows || 15, 8), 22) * 3;
+  const records = [];
+  for (let i = 0; i < count; i++) {
+    const source = pick(FULL_SOURCE_ROSTER);
+    const docType = sourceDocType(source);
+    const verb = pick(MOCK_VERBS);
+    const tierRoll = Math.random();
+    let tier, score, evidenceType;
+    if (tierRoll < 0.35) { tier = 'HIGH'; score = 0.70 + Math.random() * 0.28; evidenceType = 'Same sentence'; }
+    else if (tierRoll < 0.65) { tier = 'MODERATE'; score = 0.48 + Math.random() * 0.18; evidenceType = 'Adjacent sentences'; }
+    else { tier = 'LOW'; score = 0.15 + Math.random() * 0.29; evidenceType = Math.random() < 0.5 ? 'Same document' : 'Direct match'; }
+    const year = 2009 + Math.floor(Math.random() * 17);
+    const citations = docType === 'PATENT' ? 0 : Math.floor(Math.random() * Math.random() * 400);
+    const authors = docType === 'PATENT' ? [] : Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => pick(MOCK_AUTHOR_POOL));
+    const title = mockTitle(a, b);
+    const sentence = mockSentence(a, b || 'system performance', verb);
+    const category = pick(MOCK_VERTICALS);
+    const hasPdf = Math.random() < 0.55;
+    const doi = (docType === 'PAPER' || docType === 'REVIEW') && Math.random() < 0.7
+      ? `10.${1000 + Math.floor(Math.random() * 9000)}/nx.${1000 + i}` : null;
+
+    records.push({
+      _id: `mock-${i}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+      docType,
+      title, authors, publicationYear: year, citations,
+      sourceName: source, applicationCategory: category,
+      documentUrl: '#', pdfUrl: hasPdf ? '#' : null,
+      doi,
+      patentMetadata: docType === 'PATENT' ? {
+        patentNumber: `US${10000000 + Math.floor(Math.random() * 8999999)}B2`,
+        assignee: pick(MOCK_ASSIGNEE_POOL),
+        priorityYear: year - Math.floor(Math.random() * 2),
+        jurisdiction: pick(['US', 'IN', 'EP', 'JP', 'CA']),
+      } : null,
+      newsMetadata: docType === 'NEWS' ? { publisher: source, publishedDate: `${year}-01-01`, summarySnippet: sentence } : null,
+      confidenceScore: Math.min(score, 0.98), confidenceTier: tier, evidenceType,
+      extractedSentence: sentence, linkingVerbs: [verb],
+      scoreRationale: `Demo rationale: [${a}]${b ? ` and [${b}]` : ''} co-occur with engineering predicate '${verb}' (${tier} confidence, simulated).`,
+    });
+  }
+  return records;
+}
+
+/** Mirrors backend/app/services/classifier.py::compute_publication_histogram()
+ *  field-for-field, so the mock/demo path renders through the exact same
+ *  frontend code as a real /api/results/{run_id} response. */
+function buildHistogramFromRecords(records) {
+  const years = records.map((r) => r.publicationYear).filter(Boolean).sort((x, y) => x - y);
+  if (!years.length) {
+    return { histogramData: [], oldestYear: null, newestYear: null, medianYear: null, last5YearsCount: 0 };
+  }
+
+  const oldestYear = years[0];
+  const newestYear = years[years.length - 1];
+
+  const counts = {};
+  years.forEach((y) => { counts[y] = (counts[y] || 0) + 1; });
+  const peakCount = Math.max(...Object.values(counts));
+
+  const histogramData = [];
+  for (let y = oldestYear; y <= newestYear; y++) {
+    const count = counts[y] || 0;
+    histogramData.push({ year: y, count, heightPct: peakCount ? Math.round((count / peakCount) * 1000) / 10 : 0 });
+  }
+
+  const mid = Math.floor(years.length / 2);
+  const medianYear = years.length % 2 === 1 ? years[mid] : Math.round((years[mid - 1] + years[mid]) / 2);
+
+  const currentYear = new Date().getFullYear();
+  const last5YearsCount = years.filter((y) => y >= currentYear - 5).length;
+
+  return { histogramData, oldestYear, newestYear, medianYear, last5YearsCount };
+}
+
+/** Builds the same {dossier, records, histogram} shape GET /api/results/{run_id}
+ *  returns, so the real and simulated data paths render through identical code. */
+function generateMockDossier(a, b, c, rows) {
+  const records = generateMockRecords(a, b, rows);
+  const years = records.map((r) => r.publicationYear).filter(Boolean);
+  const originYear = years.length ? Math.min(...years) : null;
+  const latestYear = years.length ? Math.max(...years) : null;
+
+  const verbCounts = {}; const verbDisplay = {};
+  records.forEach((r) => (r.linkingVerbs || []).forEach((v) => {
+    const key = v.toLowerCase();
+    verbCounts[key] = (verbCounts[key] || 0) + 1;
+    if (!verbDisplay[key]) verbDisplay[key] = v;
+  }));
+  const dominantVerbs = Object.entries(verbCounts).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k]) => verbDisplay[k]);
+
+  const metrics = {
+    recordsPulled: records.length,
+    passedGate: records.filter((r) => r.confidenceScore >= 0.4).length,
+    highConfidence: records.filter((r) => r.confidenceTier === 'HIGH').length,
+    moderateConfidence: records.filter((r) => r.confidenceTier === 'MODERATE').length,
+    lowConfidence: records.filter((r) => r.confidenceTier === 'LOW').length,
+    relationHits: records.filter((r) => RELATION_EVIDENCE.has(r.evidenceType)).length,
+    newsItems: records.filter((r) => r.docType === 'NEWS').length,
+    sweepTimeSeconds: 6 + Math.random() * 16,
+    status: 'completed',
+  };
+
+  return {
+    dossier: {
+      runId: `mock-run-${Date.now()}`, channel_a: a, channel_b: b || null, channel_c: c || null,
+      originYear, latestYear, dominantVerbs, metrics,
+    },
+    records: {
+      papers: records.filter((r) => r.docType === 'PAPER'),
+      patents: records.filter((r) => r.docType === 'PATENT'),
+      reviews: records.filter((r) => r.docType === 'REVIEW'),
+      news: records.filter((r) => r.docType === 'NEWS'),
+    },
+    histogram: buildHistogramFromRecords(records),
+  };
+}
+
+function generateMockRun(a, b, c, rows) {
+  const built = generateMockDossier(a, b, c, rows);
+  const m = built.dossier.metrics;
+  return {
+    _id: built.dossier.runId,
+    channel_a: a, channel_b: b || null, channel_c: c || null, rowsPerSource: rows,
+    status: 'completed', recordsPulled: m.recordsPulled, passedGate: m.passedGate,
+    highConfidence: m.highConfidence, moderateConfidence: m.moderateConfidence, lowConfidence: m.lowConfidence,
+    relationHits: m.relationHits, newsItems: m.newsItems,
+    originYear: built.dossier.originYear, latestYear: built.dossier.latestYear,
+    sweepTimeSeconds: m.sweepTimeSeconds, isPinned: false,
+    createdAt: new Date().toISOString(), completedAt: new Date().toISOString(),
+    _mockDossier: built,
+  };
+}
+
+function generateMockRunsList() {
+  const pairs = [['graphene', 'battery'], ['neural network', 'edge computing'], ['drone', 'path planning'], ['blockchain', 'iot security']];
+  return pairs.map((p, i) => {
+    const run = generateMockRun(p[0], p[1], null, 15);
+    run._id = `mock-hist-${i}`;
+    run.createdAt = new Date(Date.now() - i * 86400000 * 1.3).toISOString();
+    return run;
+  });
+}
+
+/** Simulates the SSE /correlate/stream source-by-source events for demo mode
+ *  (no backend / not logged in): staggers a `SUCCESS`/`EMPTY` event per source
+ *  in the exact same shape the real stream sends, then resolves. */
+function simulateSourceStream(sourceList, onSourceEvent) {
+  return new Promise((resolve) => {
+    let i = 0;
+    function tick() {
+      if (i >= sourceList.length) { resolve(); return; }
+      const source = sourceList[i];
+      const latencyMs = Math.round(180 + Math.random() * 1400);
+      const recordsCount = Math.random() < 0.12 ? 0 : Math.floor(Math.random() * 6);
+      const evidenceCount = recordsCount > 0 ? Math.round(recordsCount * (1 + Math.random() * 1.4)) : 0;
+      onSourceEvent({
+        sourceName: source, latencyMs,
+        status: recordsCount > 0 ? 'SUCCESS' : 'EMPTY',
+        recordsCount, evidenceCount,
+      });
+      i += 1;
+      setTimeout(tick, 90 + Math.random() * 220);
+    }
+    setTimeout(tick, 150);
+  });
+}
+
+/* ============================================================
+   VIEW SWITCHING
+   ============================================================ */
+function showView(name) {
+  state.currentView = name;
+  ['landing', 'console', 'processing', 'results', 'library', 'runs'].forEach((v) => $(`#${v}-view`).classList.toggle('hidden', v !== name));
+  $$('.nav-link').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === name));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (name === 'runs') loadRunsLog();
+  if (name === 'library') renderLibraryView();
+  if (name === 'results') { if (state.dossier) showResultsContent(); else showResultsEmpty(); }
+}
+
+function scrollToSection(id) {
+  showView('landing');
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function renderAuthArea() {
+  const el = $('#auth-area');
+  if (state.user) {
+    const initials = (state.user.fullName || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    el.innerHTML = `
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-full bg-nx-cyan/15 border border-nx-cyan/40 text-nx-cyan flex items-center justify-center font-mono text-xs font-bold">${escapeHtml(initials)}</div>
+        <span class="hidden sm:block text-xs text-slate-300 font-mono">${escapeHtml(state.user.fullName)}</span>
+        <button onclick="logout()" class="text-slate-500 hover:text-nx-red text-sm ml-1" title="Log out"><i class="fa-solid fa-right-from-bracket"></i></button>
+      </div>`;
+  } else {
+    el.innerHTML = `<button onclick="openAuthModal()" class="text-[11px] font-bold tracking-widest text-slate-300 hover:text-nx-emerald border border-nx-border hover:border-nx-emerald/50 rounded px-3 py-1.5 transition"><i class="fa-solid fa-user-astronaut mr-1.5"></i>SIGN IN</button>`;
+  }
+}
+
+function openAuthModal() { $('#auth-modal').classList.remove('hidden'); $('#auth-modal').classList.add('flex'); }
+function closeAuthModal() { $('#auth-modal').classList.add('hidden'); $('#auth-modal').classList.remove('flex'); }
+
+function switchAuthTab(tab) {
+  $('#tab-login').classList.toggle('active', tab === 'login');
+  $('#tab-register').classList.toggle('active', tab === 'register');
+  $('#form-login').classList.toggle('hidden', tab !== 'login');
+  $('#form-register').classList.toggle('hidden', tab !== 'register');
+}
+
+function setSession(token, user) {
+  state.token = token; state.user = user;
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  renderAuthArea();
+}
+
+function logout() {
+  state.token = null; state.user = null;
+  localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY);
+  renderAuthArea();
+  toast('Logged out.', 'info');
+}
+
+async function handleLogin(evt) {
+  evt.preventDefault();
+  const email = $('#login-email').value.trim();
+  const password = $('#login-password').value;
+  try {
+    const body = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    setSession(body.access_token, body.user);
+    closeAuthModal();
+    toast(`Welcome back, ${body.user.fullName.split(' ')[0]}.`, 'success');
+  } catch (err) {
+    if (isNetworkError(err)) {
+      toast('Cannot reach server — continuing in demo mode. You can explore the Console without logging in.', 'warn');
+      closeAuthModal();
+    } else {
+      toast(err.message || 'Login failed', 'error');
+    }
+  }
+}
+
+async function handleRegister(evt) {
+  evt.preventDefault();
+  const payload = {
+    fullName: $('#register-name').value.trim(),
+    email: $('#register-email').value.trim(),
+    password: $('#register-password').value,
+    engineeringField: $('#register-field').value.trim(),
+  };
+  try {
+    await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+    const body = await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ email: payload.email, password: payload.password }) });
+    setSession(body.access_token, body.user);
+    closeAuthModal();
+    toast(`Account created. Welcome, ${body.user.fullName.split(' ')[0]}.`, 'success');
+  } catch (err) {
+    if (isNetworkError(err)) {
+      toast('Cannot reach server — continuing in demo mode. You can explore the Console without logging in.', 'warn');
+      closeAuthModal();
+    } else {
+      toast(err.message || 'Registration failed', 'error');
+    }
+  }
+}
+
+/* ============================================================
+   CORRELATE — SSE streaming with a manual fetch()+ReadableStream reader
+   (not EventSource, so we get real HTTP status codes and can send the
+   Authorization header the normal way instead of a ?token= workaround).
+   ============================================================ */
+async function streamCorrelation(params, onEvent) {
+  const qs = new URLSearchParams();
+  qs.set('channel_a', params.channelA);
+  if (params.channelB) qs.set('channel_b', params.channelB);
+  qs.set('bypass_cache', String(!!params.bypassCache));
+  qs.set('rows_per_source', String(params.rows || 25));
+
+  const response = await fetch(`${API_BASE}/correlate/stream?${qs.toString()}`, {
+    headers: { ...authHeaders() },
+  });
+  if (!response.ok || !response.body) {
+    const err = new Error(`Stream request failed (${response.status})`);
+    err.status = response.status;
+    throw err;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalRunId = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split('\n\n');
+    buffer = parts.pop();
+    for (const part of parts) {
+      const dataLine = part.split('\n').find((l) => l.startsWith('data: '));
+      if (!dataLine) continue;
+      const payload = JSON.parse(dataLine.slice(6));
+      onEvent(payload);
+      if (payload.status === 'ERROR') throw new Error(payload.detail || 'Sweep failed');
+      if (payload.status === 'COMPLETE' || payload.status === 'CACHED') finalRunId = payload.runId;
+    }
+  }
+
+  if (!finalRunId) throw new Error('Stream ended without a completion event');
+  return finalRunId;
+}
+
+async function handleRunCorrelation() {
+  const channelA = $('#input-channel-a').value.trim();
+  const channelB = $('#input-channel-b').value.trim();
+  const rows = parseInt($('#input-rows').value, 10) || 25;
+  const bypassCache = $('#chk-bypass-cache').checked;
+
+  if (!channelA) { toast('Channel A is required.', 'error'); $('#input-channel-a').focus(); return; }
+
+  hideAllAutocomplete();
+  state.includePatents = $('#chk-patents').checked;
+  state.pendingParams = { channelA, channelB, rows, bypassCache };
+  state.activeDocType = null; state.activeCategory = null; state.activeYear = null;
+
+  await runProcessingPipeline();
+}
+
+function rebuildScan() {
+  if (!state.pendingParams) { toast('No previous scan to rebuild.', 'error'); return; }
+  runProcessingPipeline();
+}
+
+function onStreamEvent(payload) {
+  if (payload.sourceName) updateSourceProgress(payload);
+}
+
+async function runProcessingPipeline() {
+  const params = state.pendingParams;
+  showView('processing');
+  initProcessingView(params);
+
+  let runId = null;
+  let usedMock = false;
+
+  try {
+    runId = await streamCorrelation(params, onStreamEvent);
+  } catch (err) {
+    usedMock = true;
+    const reason = isNetworkError(err) ? 'Backend unreachable' : (err.status === 401 ? 'Not logged in' : (err.message || 'Sweep failed'));
+    toast(`${reason} — running a simulated sweep.`, 'warn');
+    await simulateSourceStream(FULL_SOURCE_ROSTER, onStreamEvent);
+  }
+
+  stopElapsedTimer();
+  updateProcessingProgressBar(1);
+
+  if (!usedMock && runId) {
+    try {
+      state.dossier = await apiFetch(`/results/${runId}`);
+      state.isMockRun = false;
+    } catch (err) {
+      usedMock = true;
+    }
+  }
+
+  if (usedMock || !runId) {
+    state.dossier = generateMockDossier(params.channelA, params.channelB, null, params.rows);
+    state.isMockRun = true;
+  }
+
+  setTimeout(() => {
+    showView('results');
+    renderResultsViewAll();
+  }, 300);
+}
+
+/* ============================================================
+   LIVE PROGRESS SCREEN
+   ============================================================ */
+function cssId(s) { return String(s).replace(/[^a-zA-Z0-9]/g, '-'); }
+
+function initProcessingView(params) {
+  const label = [params.channelA, params.channelB].filter(Boolean).map((k) => cap(k)).join(' × ');
+  $('#processing-keywords').textContent = label || '—';
+  $('#processing-total-sources').textContent = FULL_SOURCE_ROSTER.length;
+
+  state.sourceProgress = {};
+  FULL_SOURCE_ROSTER.forEach((s) => { state.sourceProgress[s] = { status: 'searching' }; });
+  state.sourcesResolved = 0;
+  renderProcessingSourceList();
+  updateProcessingProgressBar(0.02);
+
+  state.streamStartedAt = performance.now();
+  if (state.streamTimerHandle) clearInterval(state.streamTimerHandle);
+  state.streamTimerHandle = setInterval(() => {
+    const elapsed = (performance.now() - state.streamStartedAt) / 1000;
+    $('#processing-elapsed').textContent = `${elapsed.toFixed(1)}s elapsed`;
+  }, 100);
+}
+
+function stopElapsedTimer() {
+  if (state.streamTimerHandle) { clearInterval(state.streamTimerHandle); state.streamTimerHandle = null; }
+}
+
+function updateSourceProgress(event) {
+  state.sourceProgress[event.sourceName] = {
+    status: (event.status === 'SUCCESS' || event.status === 'EMPTY') ? 'complete' : 'failed',
+    latencyMs: event.latencyMs, recordsCount: event.recordsCount, evidenceCount: event.evidenceCount,
+  };
+  state.sourcesResolved += 1;
+  renderProcessingSourceRow(event.sourceName);
+  updateProcessingProgressBar(state.sourcesResolved / FULL_SOURCE_ROSTER.length);
+}
+
+function sourceRowHtml(source) {
+  const p = state.sourceProgress[source] || { status: 'searching' };
+  const dotClass = p.status === 'complete' ? 'complete' : p.status === 'failed' ? 'failed' : 'searching';
+  const rowClass = p.status === 'complete' ? 'is-complete' : 'is-searching';
+  const detail = p.status === 'complete' || p.status === 'failed'
+    ? `${p.recordsCount ?? 0} rec &middot; ${p.evidenceCount ?? 0} ev &middot; ${Math.round(p.latencyMs ?? 0)}ms`
+    : 'searching&hellip;';
+  return `
+    <div id="source-row-${cssId(source)}" class="source-row ${rowClass}">
+      <span class="status-dot ${dotClass}"></span>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs text-slate-200 font-medium truncate">${escapeHtml(source)}</div>
+        <div class="text-[10.5px] tech-mono text-slate-500">${detail}</div>
+      </div>
+    </div>`;
+}
+
+function renderProcessingSourceList() {
+  $('#processing-source-list').innerHTML = FULL_SOURCE_ROSTER.map((s) => sourceRowHtml(s)).join('');
+}
+
+function renderProcessingSourceRow(source) {
+  const el = document.getElementById(`source-row-${cssId(source)}`);
+  if (el) el.outerHTML = sourceRowHtml(source);
+}
+
+function updateProcessingProgressBar(fraction) {
+  const pct = Math.max(2, Math.round(fraction * 100));
+  const bar = $('#processing-progress-bar');
+  if (bar) bar.style.width = `${pct}%`;
+  $('#processing-progress-count').textContent = `${state.sourcesResolved} / ${FULL_SOURCE_ROSTER.length} sources resolved`;
+}
+
+/* ============================================================
+   RESULTS VIEW — Section 1: Executive Dossier & Telemetry
+   ============================================================ */
+function showResultsEmpty() {
+  $('#results-empty-state').classList.remove('hidden');
+  $('#results-content').classList.add('hidden');
+}
+function showResultsContent() {
+  $('#results-empty-state').classList.add('hidden');
+  $('#results-content').classList.remove('hidden');
+}
+
+function renderResultsViewAll() {
+  showResultsContent();
+  renderExecutiveDossier();
+  renderDoctypeSwitcher();
+  renderCategoryPills();
+  populateSourceDropdown();
+  renderHistogram();
+  renderResultsStream();
+}
+
+function renderExecutiveDossier() {
+  const d = state.dossier.dossier;
+  const keywordLine = [d.channel_a, d.channel_b].filter(Boolean).map((k) => cap(k)).join(' × ');
+  $('#dossier-keywords').textContent = keywordLine || '—';
+  $('#dossier-origin-year').textContent = d.originYear ?? '—';
+  $('#dossier-latest-year').textContent = d.latestYear ?? '—';
+  $('#dossier-sources-queried').textContent = FULL_SOURCE_ROSTER.length;
+  $('#dossier-dominant-verbs').innerHTML = (d.dominantVerbs || []).length
+    ? d.dominantVerbs.slice(0, 6).map((v) => `<span class="verb-badge">${escapeHtml(v)}</span>`).join('')
+    : '<span class="text-slate-600 text-xs">none detected</span>';
+
+  renderTelemetry(d.metrics || {});
+  $('#results-demo-badge').classList.toggle('hidden', !state.isMockRun);
+}
+
+function renderTelemetry(m) {
+  const cards = [
+    { label: 'RECORDS PULLED', value: m.recordsPulled ?? 0, icon: 'fa-database' },
+    { label: 'PASSED GATE', value: m.passedGate ?? 0, icon: 'fa-filter-circle-check' },
+    { label: 'HIGH CONF.', value: m.highConfidence ?? 0, icon: 'fa-circle-check', color: 'text-nx-emerald' },
+    { label: 'MODERATE', value: m.moderateConfidence ?? 0, icon: 'fa-circle-half-stroke', color: 'text-nx-amber' },
+    { label: 'LOW / INDIRECT', value: m.lowConfidence ?? 0, icon: 'fa-circle-minus', color: 'text-nx-slate' },
+    { label: 'RELATION HITS', value: m.relationHits ?? 0, icon: 'fa-link', color: 'text-nx-emerald' },
+    { label: 'TECH RELEASES', value: m.newsItems ?? 0, icon: 'fa-newspaper' },
+    { label: 'SWEEP TIME', value: `${(m.sweepTimeSeconds ?? 0).toFixed(1)}s`, icon: 'fa-stopwatch' },
+  ];
+  $('#telemetry-grid').innerHTML = cards.map((c) => `
+    <div class="bg-nx-card border border-nx-border rounded-lg p-4">
+      <i class="fa-solid ${c.icon} text-slate-600 text-sm"></i>
+      <div class="tech-mono text-2xl font-bold ${c.color || 'text-nx-platinum'} mt-2">${c.value}</div>
+      <div class="text-[10px] tech-mono tracking-widest text-slate-500 mt-1">${c.label}</div>
+    </div>`).join('');
+}
+
+/* ============================================================
+   RESULTS VIEW — Section 2: Doc-Type Switcher
+   ============================================================ */
+function renderDoctypeSwitcher() {
+  const r = state.dossier.records;
+  const buckets = [
+    { type: 'PAPER', label: DOC_TYPE_LABELS.PAPER, count: r.papers.length },
+    { type: 'PATENT', label: DOC_TYPE_LABELS.PATENT, count: r.patents.length },
+    { type: 'REVIEW', label: DOC_TYPE_LABELS.REVIEW, count: r.reviews.length },
+    { type: 'NEWS', label: DOC_TYPE_LABELS.NEWS, count: r.news.length },
+  ];
+  $('#doctype-switcher').innerHTML = buckets.map((b) => `
+    <button onclick="toggleDocType('${b.type}')" class="doctype-btn ${state.activeDocType === b.type ? 'active' : ''}">
+      ${escapeHtml(b.label)} <span class="count-badge">${b.count}</span>
+    </button>`).join('');
+}
+
+function toggleDocType(type) {
+  state.activeDocType = state.activeDocType === type ? null : type;
+  state.activeCategory = null;
+  renderDoctypeSwitcher();
+  renderCategoryPills();
+  populateSourceDropdown();
+  renderResultsStream();
+}
+
+/* ============================================================
+   RESULTS VIEW — Section 3: Application Category Pills
+   ============================================================ */
+function currentDocTypeRecords() {
+  const r = state.dossier.records;
+  let list = [...r.papers, ...r.patents, ...r.reviews, ...r.news];
+  if (state.includePatents === false) list = list.filter((x) => x.docType !== 'PATENT');
+  if (state.activeDocType) list = list.filter((x) => x.docType === state.activeDocType);
+  return list;
+}
+
+function currentCategoryRecords() {
+  let list = currentDocTypeRecords();
+  if (state.activeCategory) list = list.filter((r) => (r.applicationCategory || 'General Engineering') === state.activeCategory);
+  return list;
+}
+
+function renderCategoryPills() {
+  const records = currentDocTypeRecords();
+  const counts = {};
+  records.forEach((r) => {
+    const catName = r.applicationCategory || 'General Engineering';
+    counts[catName] = (counts[catName] || 0) + 1;
+  });
+  const sortedCats = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (state.activeCategory && !counts[state.activeCategory]) state.activeCategory = null;
+
+  let html = `<button onclick="setActiveCategory(null)" class="category-pill ${!state.activeCategory ? 'active' : ''}">All (${records.length})</button>`;
+  html += sortedCats.map(([catName, count], i) => {
+    const escapedForJs = catName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `<button onclick="setActiveCategory('${escapedForJs}')" class="category-pill ${state.activeCategory === catName ? 'active' : ''}">${i + 1}. ${escapeHtml(catName)} (${count})</button>`;
+  }).join('');
+  $('#category-pills').innerHTML = html;
+}
+
+function setActiveCategory(catName) {
+  state.activeCategory = catName;
+  renderCategoryPills();
+  renderResultsStream();
+}
+
+/* ============================================================
+   RESULTS VIEW — Section 4: Publication Year Histogram
+
+   Renders straight off the backend's (or mock's) precomputed histogram -
+   GET /api/results/{run_id}'s `histogram` field - rather than recomputing
+   buckets/median/heightPct client-side, so there is exactly one source of
+   truth for "what counts as T_min..T_max" and it can never drift out of
+   sync with the dossier header's own Origin/Latest Year figures. The chart
+   itself is intentionally static across doc-type/category facet changes;
+   only the evidence stream below is re-filtered by those.
+   ============================================================ */
+function renderHistogram() {
+  const h = (state.dossier && state.dossier.histogram) || {};
+  const buckets = h.histogramData || [];
+
+  if (!buckets.length) {
+    $('#histogram-chart').innerHTML = '<div class="text-xs text-slate-600 py-10 mx-auto">No dated records in this run.</div>';
+  } else {
+    const maxCount = Math.max(...buckets.map((d) => d.count), 1);
+    const midCount = Math.round(maxCount / 2);
+
+    const bars = buckets.map((item) => {
+      const barHeightPct = Math.max((item.count / maxCount) * 100, item.count > 0 ? 6 : 0);
+      const isActive = state.activeYear === item.year;
+      const activeCls = isActive
+        ? 'bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.6)]'
+        : 'bg-emerald-500 hover:bg-emerald-400';
+      return `
+        <div
+          class="flex-1 min-w-[4px] rounded-t-sm ${activeCls} transition-all duration-200 cursor-pointer"
+          style="height:${barHeightPct}%"
+          onclick="toggleYearFilter(${item.year})"
+          title="${item.year}: ${item.count} records"
+        ></div>`;
+    }).join('');
+
+    const xAxisLabels = buckets.map((item) => {
+      const isTick = item.year === h.oldestYear || item.year === h.medianYear || item.year === h.newestYear;
+      return `<div class="flex-1 min-w-[4px] text-center text-[9px] tech-mono text-slate-500">${isTick ? item.year : ''}</div>`;
+    }).join('');
+
+    $('#histogram-chart').innerHTML = `
+      <div class="h-44 flex gap-2">
+        <div class="w-8 shrink-0 flex flex-col justify-between text-right text-[10px] text-gray-500 font-mono py-0.5">
+          <span>${maxCount}</span>
+          <span>${midCount}</span>
+          <span>0</span>
+        </div>
+        <div class="relative flex-1">
+          <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+            <div class="border-t border-dashed border-gray-800"></div>
+            <div class="border-t border-dashed border-gray-800"></div>
+            <div class="border-t border-dashed border-gray-800"></div>
+          </div>
+          <div class="flex items-end justify-between gap-1 w-full h-full pb-1">
+            ${bars}
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-1">
+        <div class="w-8 shrink-0"></div>
+        <div class="flex-1 flex items-start justify-between gap-1">
+          ${xAxisLabels}
+        </div>
+      </div>
+    `;
+  }
+
+  $('#hist-median').textContent = h.medianYear ?? '—';
+  $('#hist-newest').textContent = h.newestYear ?? '—';
+  $('#hist-oldest').textContent = h.oldestYear ?? '—';
+  $('#hist-last5').textContent = h.last5YearsCount ?? 0;
+
+  $('#histogram-active-filter').classList.toggle('hidden', state.activeYear == null);
+  if (state.activeYear != null) $('#histogram-active-year').textContent = state.activeYear;
+}
+
+function toggleYearFilter(year) {
+  state.activeYear = state.activeYear === year ? null : year;
+  renderHistogram();
+  renderResultsStream();
+}
+function clearYearFilter() {
+  state.activeYear = null;
+  renderHistogram();
+  renderResultsStream();
+}
+
+/* ============================================================
+   RESULTS VIEW — Section 5 & 6: Sticky Filters + Evidence Card Stream
+   ============================================================ */
+function resetFilters(rerender = true) {
+  $('#filter-tier').value = 'all';
+  $('#filter-evidence').value = 'any';
+  $('#filter-source').value = '';
+  $('#filter-min-confidence').value = 0;
+  $('#filter-text').value = '';
+  $('#filter-sort').value = 'newest';
+  if (rerender) renderResultsStream();
+}
+
+/** Context-aware sources dropdown: repopulated every time the active
+ *  doc-type tab changes, listing ONLY sources that yielded >=1 record in
+ *  that tab for this run, each tagged with its yield count (e.g. "arXiv
+ *  (14)"). Sources with 0 results for the current tab are never listed. */
+function populateSourceDropdown() {
+  const sel = $('#filter-source');
+  if (!sel || !state.dossier) return;
+  const previousValue = sel.value;
+
+  const counts = {};
+  currentDocTypeRecords().forEach((r) => {
+    counts[r.sourceName] = (counts[r.sourceName] || 0) + 1;
+  });
+  const sources = Object.entries(counts)
+    .filter(([, count]) => count >= 1)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+  sel.innerHTML = '<option value="">All Sources</option>' + sources.map(([name, count]) =>
+    `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${count})</option>`
+  ).join('');
+
+  // Keep the previous pick only if it's still a valid source for this tab;
+  // otherwise fall back to "All Sources" rather than silently filtering to
+  // a source that no longer applies here.
+  sel.value = sources.some(([name]) => name === previousValue) ? previousValue : '';
+}
+
+function renderResultsStream() {
+  if (!state.dossier) { showResultsEmpty(); return; }
+
+  let records = currentCategoryRecords();
+  if (state.activeYear != null) records = records.filter((r) => r.publicationYear === state.activeYear);
+
+  const tier = $('#filter-tier').value;
+  const evidence = $('#filter-evidence').value;
+  const sourceFilter = $('#filter-source').value;
+  const minConfidence = parseFloat($('#filter-min-confidence').value) || 0;
+  const text = $('#filter-text').value.trim().toLowerCase();
+  const sort = $('#filter-sort').value;
+
+  if (tier !== 'all') records = records.filter((r) => r.confidenceTier === tier);
+  if (evidence !== 'any') {
+    records = evidence === 'partial'
+      ? records.filter((r) => !RELATION_EVIDENCE.has(r.evidenceType) && r.evidenceType !== 'Same document')
+      : records.filter((r) => r.evidenceType === evidence);
+  }
+  if (sourceFilter) records = records.filter((r) => r.sourceName === sourceFilter);
+  if (minConfidence > 0) records = records.filter((r) => (r.confidenceScore * 100) >= minConfidence);
+  if (text) {
+    records = records.filter((r) =>
+      (r.title || '').toLowerCase().includes(text) ||
+      (r.authors || []).join(' ').toLowerCase().includes(text) ||
+      (r.extractedSentence || '').toLowerCase().includes(text) ||
+      (r.sourceName || '').toLowerCase().includes(text)
+    );
+  }
+
+  // "Passed Gate" both filters (both channels strictly co-verified in the
+  // same clause/sentence, High Confidence >=70%) AND prioritizes by score -
+  // it works identically regardless of which doc-type tab is active since
+  // it operates on `records`, which is already tab-filtered above.
+  if (sort === 'PASSED_GATE') {
+    records = records.filter((r) => r.evidenceType === 'Same sentence' && (r.confidenceScore || 0) >= 0.70);
+  }
+
+  records = [...records].sort((a, b) => {
+    switch (sort) {
+      case 'oldest': return (a.publicationYear || 9999) - (b.publicationYear || 9999);
+      case 'confidence': return (b.confidenceScore || 0) - (a.confidenceScore || 0);
+      case 'PASSED_GATE': return (b.confidenceScore || 0) - (a.confidenceScore || 0);
+      case 'cited': return (b.citations || 0) - (a.citations || 0);
+      case 'title': return (a.title || '').localeCompare(b.title || '');
+      default: return (b.publicationYear || 0) - (a.publicationYear || 0); // newest -> oldest
+    }
+  });
+
+  window.__filteredRecords = records;
+  $('#results-stream').innerHTML = records.length
+    ? records.map((r) => renderRecordCard(r)).join('')
+    : `<div class="text-center text-slate-500 text-sm py-16 border border-dashed border-nx-border rounded-lg"><i class="fa-solid fa-filter-circle-xmark text-2xl mb-3 block"></i>No records match the current filters.</div>`;
+}
+
+function buildHighlightedHtml(sentence, terms) {
+  if (!sentence) return '';
+  const ranges = [];
+  terms.forEach((term, priority) => {
+    if (!term.text) return;
+    const escaped = term.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+    let match;
+    while ((match = re.exec(sentence)) !== null) {
+      ranges.push({ start: match.index, end: match.index + match[0].length, className: term.className, priority });
+      if (match[0].length === 0) re.lastIndex++;
+    }
+  });
+  ranges.sort((a, b) => a.start - b.start || a.priority - b.priority);
+  const resolved = [];
+  let cursor = 0;
+  for (const r of ranges) {
+    if (r.start < cursor) continue;
+    resolved.push(r);
+    cursor = r.end;
+  }
+  let html = '';
+  let pos = 0;
+  for (const r of resolved) {
+    html += escapeHtml(sentence.slice(pos, r.start));
+    html += `<mark class="${r.className}">${escapeHtml(sentence.slice(r.start, r.end))}</mark>`;
+    pos = r.end;
+  }
+  html += escapeHtml(sentence.slice(pos));
+  return html;
+}
+
+function recordLibraryKey(r) { return r.doi || (r.patentMetadata && r.patentMetadata.patentNumber) || r._id || r.title; }
+
+function jsStringEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+function indexRecord(r) { state.recordIndex[recordLibraryKey(r)] = r; return r; }
+
+function toggleSaveLibrary(key, btnEl) {
+  const idx = state.library.findIndex((item) => recordLibraryKey(item) === key);
+  const saved = idx < 0;
+  const record = state.recordIndex[key];
+
+  if (saved) {
+    if (!record) { toast('Could not resolve this record.', 'error'); return; }
+    state.library.push({ ...record, savedAt: new Date().toISOString() });
+  } else {
+    state.library.splice(idx, 1);
+  }
+  localStorage.setItem(LIBRARY_KEY, JSON.stringify(state.library));
+
+  if (btnEl) {
+    btnEl.classList.toggle('active', saved);
+    btnEl.innerHTML = `<i class="fa-${saved ? 'solid' : 'regular'} fa-bookmark"></i> ${saved ? 'Saved' : 'Save to Library'}`;
+  }
+  toast(saved ? 'Saved to library.' : 'Removed from library.', saved ? 'success' : 'info');
+
+  // Best-effort server sync - never blocks the instant local toggle above.
+  if (state.token && record && OBJECT_ID_PATTERN.test(record._id)) {
+    apiFetch('/library/toggle', { method: 'POST', body: JSON.stringify({ recordId: record._id }) }).catch(() => {});
+  }
+
+  if (state.currentView === 'library') renderLibraryStream();
+}
+
+async function copyCitation(key) {
+  const r = state.recordIndex[key];
+  if (!r) return;
+  const authors = (r.authors && r.authors.length)
+    ? r.authors.join(', ')
+    : ((r.patentMetadata && r.patentMetadata.assignee) || 'Unknown');
+  const citation = `${authors} (${r.publicationYear || 'n.d.'}). ${r.title}. ${r.sourceName}.${r.doi ? ' https://doi.org/' + r.doi : ''}`;
+  try {
+    await navigator.clipboard.writeText(citation);
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = citation; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast('Citation copied to clipboard.', 'success');
+}
+
+function docTypeIcon(t) {
+  return { PAPER: 'fa-file-lines', PATENT: 'fa-stamp', REVIEW: 'fa-layer-group', NEWS: 'fa-newspaper' }[t] || 'fa-file';
+}
+
+function activeChannels() {
+  if (state.dossier && state.dossier.dossier) return { a: state.dossier.dossier.channel_a, b: state.dossier.dossier.channel_b };
+  if (state.pendingParams) return { a: state.pendingParams.channelA, b: state.pendingParams.channelB };
+  return { a: null, b: null };
+}
+
+function renderRecordCard(r) {
+  indexRecord(r);
+  const pct = Math.round((r.confidenceScore || 0) * 100);
+  const color = TIER_COLOR[r.confidenceTier] || TIER_COLOR.LOW;
+  const tierClass = TIER_TEXT_CLASS[r.confidenceTier] || TIER_TEXT_CLASS.LOW;
+  const recordKey = recordLibraryKey(r);
+  const keyAttr = jsStringEscape(recordKey);
+  const saved = state.library.some((item) => recordLibraryKey(item) === recordKey);
+  const isPatent = r.docType === 'PATENT';
+
+  const { a: channelA, b: channelB } = activeChannels();
+  const terms = [];
+  if (channelA) terms.push({ text: channelA, className: 'bg-nx-emerald/20 text-nx-emerald px-0.5 rounded' });
+  if (channelB) terms.push({ text: channelB, className: 'bg-nx-amber/20 text-nx-amber px-0.5 rounded' });
+  (r.linkingVerbs || []).forEach((v) => terms.push({ text: v, className: 'verb-badge' }));
+  const highlighted = r.extractedSentence ? buildHighlightedHtml(r.extractedSentence, terms) : '';
+
+  const metaBlock = isPatent
+    ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-2.5">
+        <div><div class="text-slate-600 tech-mono text-[9px] tracking-widest">PATENT NO.</div><div class="text-slate-300 tech-mono text-xs">${escapeHtml((r.patentMetadata && r.patentMetadata.patentNumber) || 'n/a')}</div></div>
+        <div><div class="text-slate-600 tech-mono text-[9px] tracking-widest">ASSIGNEE</div><div class="text-slate-300 text-xs">${escapeHtml((r.patentMetadata && r.patentMetadata.assignee) || 'n/a')}</div></div>
+        <div><div class="text-slate-600 tech-mono text-[9px] tracking-widest">PRIORITY YEAR</div><div class="text-slate-300 tech-mono text-xs">${(r.patentMetadata && r.patentMetadata.priorityYear) || 'n/a'}</div></div>
+        <div><div class="text-slate-600 tech-mono text-[9px] tracking-widest">JURISDICTION</div><div class="text-slate-300 tech-mono text-xs">${escapeHtml((r.patentMetadata && r.patentMetadata.jurisdiction) || 'n/a')}</div></div>
+      </div>`
+    : `<div class="text-xs text-slate-500 mt-1.5">${escapeHtml((r.authors && r.authors.length) ? r.authors.join(', ') : 'Unknown authors')} &middot; ${escapeHtml(r.sourceName)} &middot; ${r.publicationYear || 'n/a'}</div>`;
+
+  return `
+  <div class="bg-nx-panel border border-nx-border rounded-lg p-5 hover:border-nx-emerald/30 transition">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="source-badge"><i class="fa-solid ${docTypeIcon(r.docType)} mr-1"></i>${escapeHtml(DOC_TYPE_LABELS[r.docType] || r.docType || 'Record')}</span>
+          <span class="app-tag">${escapeHtml(r.applicationCategory || 'General Engineering')}</span>
+          <span class="source-badge">${escapeHtml(r.sourceName)}</span>
+          ${r.pdfUrl ? '<span class="oa-badge"><i class="fa-solid fa-lock-open"></i> OPEN ACCESS</span>' : ''}
+        </div>
+        <a href="${escapeHtml(r.documentUrl || '#')}" target="_blank" rel="noopener" class="text-nx-platinum font-semibold leading-snug hover:text-nx-emerald transition">${escapeHtml(r.title)}</a>
+        ${metaBlock}
+        <div class="flex flex-wrap items-center gap-3 mt-2 text-xs tech-mono text-slate-500">
+          ${!isPatent ? `<span><i class="fa-solid fa-quote-left mr-1"></i>${r.citations || 0} citations</span>` : ''}
+          ${r.doi ? `<a href="https://doi.org/${escapeHtml(r.doi)}" target="_blank" class="hover:text-nx-emerald">DOI: ${escapeHtml(r.doi)}</a>` : ''}
+        </div>
+      </div>
+      <div class="flex flex-col items-center gap-1 shrink-0">
+        <div class="gauge" style="--pct:${pct};--gauge-color:${color}"><span>${pct}%</span></div>
+        <span class="text-[10px] tech-mono tracking-widest ${tierClass}">${r.confidenceTier}</span>
+      </div>
+    </div>
+
+    ${highlighted ? `<div class="mt-4 rounded border border-nx-border/70 bg-black/20 p-3 text-sm text-slate-300 leading-relaxed">
+      <div class="text-[9px] tech-mono tracking-widest text-slate-600 mb-1.5">${isPatent ? 'CLAIMS EXCERPT' : 'MATCHED SENTENCE'}</div>
+      <i class="fa-solid fa-quote-left text-slate-700 mr-1.5"></i>${highlighted}
+    </div>` : ''}
+
+    <details class="mt-3 group">
+      <summary class="cursor-pointer text-xs tech-mono text-slate-500 hover:text-nx-emerald flex items-center gap-1.5 select-none">
+        <i class="fa-solid fa-chevron-right text-[9px] transition-transform group-open:rotate-90"></i>WHY THIS SCORE?
+      </summary>
+      <p class="mt-2 text-xs text-slate-400 leading-relaxed pl-4 border-l border-nx-border">${escapeHtml(r.scoreRationale || 'No rationale available.')}</p>
+    </details>
+
+    <div class="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-nx-border no-print">
+      <button ${r.pdfUrl ? `onclick="window.open('${escapeHtml(r.pdfUrl)}','_blank')"` : 'disabled'} class="quick-btn"><i class="fa-solid fa-file-pdf"></i> Full Text PDF</button>
+      <button onclick="toggleSaveLibrary('${keyAttr}', this)" class="quick-btn ${saved ? 'active' : ''}"><i class="fa-${saved ? 'solid' : 'regular'} fa-bookmark"></i> ${saved ? 'Saved' : 'Save to Library'}</button>
+      <button onclick="copyCitation('${keyAttr}')" class="quick-btn"><i class="fa-solid fa-copy"></i> Copy Citation</button>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   EXPORT (client-side generation — always works, mock or real)
+   ============================================================ */
+function currentExportSet() {
+  if (window.__filteredRecords && window.__filteredRecords.length) return window.__filteredRecords;
+  return state.dossier ? currentCategoryRecords() : [];
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvEscape(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function toCSV(records) {
+  const header = ['Title', 'Authors', 'Year', 'Source', 'Citations', 'Confidence', 'Tier', 'Snippet', 'URL'];
+  const rows = records.map((r) => [
+    r.title, (r.authors || []).join('; '), r.publicationYear || '', r.sourceName,
+    r.citations || 0, `${Math.round((r.confidenceScore || 0) * 100)}%`, r.confidenceTier,
+    r.extractedSentence || '', r.documentUrl || r.pdfUrl || '',
+  ].map(csvEscape).join(','));
+  return [header.join(','), ...rows].join('\r\n');
+}
+
+function toJSONExport(runMeta, records) {
+  return JSON.stringify({ telemetry: runMeta, records }, null, 2);
+}
+
+function toBibtex(records) {
+  return records.map((r, i) => {
+    const isArticle = !!r.doi;
+    const type = isArticle ? 'article' : 'misc';
+    const surname = (r.authors && r.authors[0]) ? r.authors[0].split(' ').pop().replace(/[^a-zA-Z0-9]/g, '').toLowerCase() : 'anon';
+    const key = `${surname || 'anon'}${r.publicationYear || 'nd'}_${i + 1}`;
+    const authors = (r.authors && r.authors.length) ? r.authors.join(' and ') : 'Unknown';
+    const lines = [`@${type}{${key},`, `  title        = {${r.title}},`, `  author       = {${authors}},`];
+    if (r.publicationYear) lines.push(`  year         = {${r.publicationYear}},`);
+    lines.push(isArticle ? `  journal      = {${r.sourceName}},` : `  howpublished = {${r.sourceName}},`);
+    if (r.doi) lines.push(`  doi          = {${r.doi}},`);
+    const url = r.documentUrl || r.pdfUrl;
+    if (url) lines.push(`  url          = {${url}},`);
+    lines.push(`  note         = {RAMANLINK-ENG confidence: ${r.confidenceTier} (${Math.round((r.confidenceScore || 0) * 100)}%)},`);
+    lines.push('}', '');
+    return lines.join('\n');
+  }).join('\n');
+}
+
+function toRis(records) {
+  return records.map((r) => {
+    const type = r.doi ? 'JOUR' : (r.docType === 'PATENT' ? 'PAT' : 'GEN');
+    const lines = [`TY  - ${type}`, `TI  - ${r.title}`];
+    (r.authors || []).forEach((a) => lines.push(`AU  - ${a}`));
+    if (r.publicationYear) lines.push(`PY  - ${r.publicationYear}`);
+    if (r.sourceName) lines.push(`T2  - ${r.sourceName}`);
+    if (r.doi) lines.push(`DO  - ${r.doi}`);
+    const url = r.documentUrl || r.pdfUrl;
+    if (url) lines.push(`UR  - ${url}`);
+    if (r.extractedSentence) lines.push(`N1  - ${r.extractedSentence}`);
+    lines.push(`N2  - RAMANLINK-ENG confidence: ${r.confidenceTier} (${Math.round((r.confidenceScore || 0) * 100)}%) via ${r.evidenceType}`);
+    lines.push('ER  - ', '');
+    return lines.join('\n');
+  }).join('\n');
+}
+
+async function downloadBackendExport(runId, format) {
+  try {
+    const response = await fetch(`${API_BASE}/runs/${runId}/export?format=${format}`, { headers: { ...authHeaders() } });
+    if (!response.ok) throw new Error(`Export failed (${response.status})`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `ramanlink-eng-${runId}.${format === 'bibtex' ? 'bib' : format}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function exportRun(format) {
+  if (!state.dossier) { toast('Run a correlation first.', 'error'); return; }
+  const runId = state.dossier.dossier && state.dossier.dossier.runId;
+
+  if (format === 'pdf') {
+    const ok = !state.isMockRun && runId ? await downloadBackendExport(runId, 'pdf') : false;
+    if (ok) { toast('A4 PDF report downloaded.', 'success'); return; }
+    toast(state.isMockRun ? 'PDF export needs a saved run — printing this view instead.' : 'PDF export failed — printing this view instead.', 'warn');
+    printReport();
+    return;
+  }
+
+  const records = currentExportSet();
+  if (!records.length) { toast('No records to export under current filters.', 'error'); return; }
+  const safeRunId = runId || 'run';
+  const runMeta = (state.dossier.dossier && state.dossier.dossier.metrics) || {};
+
+  if (format === 'csv') downloadFile(`ramanlink-eng-${safeRunId}.csv`, toCSV(records), 'text/csv');
+  else if (format === 'json') downloadFile(`ramanlink-eng-${safeRunId}.json`, toJSONExport(runMeta, records), 'application/json');
+  else if (format === 'bibtex') downloadFile(`ramanlink-eng-${safeRunId}.bib`, toBibtex(records), 'application/x-bibtex');
+  else if (format === 'ris') downloadFile(`ramanlink-eng-${safeRunId}.ris`, toRis(records), 'application/x-research-info-systems');
+  toast(`${format.toUpperCase()} export downloaded.`, 'success');
+}
+
+function printReport() {
+  if (!state.dossier) { toast('Run a correlation first.', 'error'); return; }
+  showView('results');
+  setTimeout(() => window.print(), 150);
+}
+
+/* ============================================================
+   LIBRARY VIEW
+   ============================================================ */
+function switchLibraryTab(tab) {
+  state.libraryActiveTab = tab;
+  $$('.lib-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.libTab === tab));
+  renderLibraryStream();
+}
+
+function libraryBucket(r) {
+  if (r.docType === 'PATENT') return 'PATENT';
+  if (r.docType === 'PAPER') return 'PAPER';
+  return 'NEWS'; // REVIEW + NEWS share the "News & Reviews" tab
+}
+
+function getFilteredLibraryRecords() {
+  const query = ($('#library-search') ? $('#library-search').value : '').trim().toLowerCase();
+  let records = [...state.library];
+  if (state.libraryActiveTab !== 'all') records = records.filter((r) => libraryBucket(r) === state.libraryActiveTab);
+  if (query) {
+    records = records.filter((r) =>
+      (r.title || '').toLowerCase().includes(query) ||
+      (r.authors || []).join(' ').toLowerCase().includes(query) ||
+      (r.sourceName || '').toLowerCase().includes(query) ||
+      (r.applicationCategory || '').toLowerCase().includes(query)
+    );
+  }
+  records.sort((a, b) => new Date(b.savedAt || 0) - new Date(a.savedAt || 0));
+  return records;
+}
+
+function renderLibraryView() {
+  populateLibraryTabCounts();
+  renderLibraryStream();
+}
+
+function populateLibraryTabCounts() {
+  $('#lib-tab-count-all').textContent = state.library.length;
+  ['PAPER', 'PATENT', 'NEWS'].forEach((bucket) => {
+    $(`#lib-tab-count-${bucket}`).textContent = state.library.filter((r) => libraryBucket(r) === bucket).length;
+  });
+}
+
+function renderLibraryStream() {
+  populateLibraryTabCounts();
+  const records = getFilteredLibraryRecords();
+  window.__filteredRecords = records;
+  records.forEach(indexRecord);
+
+  $('#library-empty').classList.toggle('hidden', state.library.length > 0);
+  $('#library-stream').innerHTML = records.length
+    ? records.map((r) => renderRecordCard(r)).join('')
+    : (state.library.length
+      ? `<div class="text-center text-slate-500 text-sm py-16 border border-dashed border-nx-border rounded-lg"><i class="fa-solid fa-filter-circle-xmark text-2xl mb-3 block"></i>No saved records match this tab/search.</div>`
+      : '');
+}
+
+function exportLibrary(format) {
+  const records = getFilteredLibraryRecords();
+  if (!records.length) { toast('No saved records to export.', 'error'); return; }
+  if (format === 'csv') downloadFile('ramanlink-eng-library.csv', toCSV(records), 'text/csv');
+  else if (format === 'json') downloadFile('ramanlink-eng-library.json', JSON.stringify(records, null, 2), 'application/json');
+  else if (format === 'bibtex') downloadFile('ramanlink-eng-library.bib', toBibtex(records), 'application/x-bibtex');
+  else if (format === 'ris') downloadFile('ramanlink-eng-library.ris', toRis(records), 'application/x-research-info-systems');
+  toast(`${format.toUpperCase()} export downloaded.`, 'success');
+}
+
+/* ============================================================
+   RUNS LOG
+   ============================================================ */
+async function loadRunsLog() {
+  try {
+    const runs = await apiFetch('/runs');
+    state.allRuns = runs; state.runsIsMock = false;
+  } catch (err) {
+    state.allRuns = generateMockRunsList(); state.runsIsMock = true;
+    toast(isNetworkError(err) ? 'Backend unreachable — showing demo run history.' : 'Could not load runs — showing demo history.', 'warn');
+  }
+  $('#runs-demo-badge').classList.toggle('hidden', !state.runsIsMock);
+  renderRunsTable();
+}
+
+function findRun(id) { return state.allRuns.find((r) => r._id === id); }
+
+function renderRunsTable() {
+  const tbody = $('#runs-table-body');
+  const runs = [...state.allRuns].sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0) || new Date(b.createdAt) - new Date(a.createdAt));
+  $('#runs-empty').classList.toggle('hidden', runs.length > 0);
+  tbody.innerHTML = runs.map((run) => {
+    const channels = [run.channel_a, run.channel_b, run.channel_c].filter(Boolean).join(' × ');
+    return `
+    <tr class="border-b border-nx-border/60 hover:bg-white/[0.02]">
+      <td class="px-4 py-3">
+        <div class="text-slate-200 font-medium">${escapeHtml(channels)}</div>
+        ${run.isPinned ? '<span class="text-[10px] font-mono text-nx-amber"><i class="fa-solid fa-thumbtack mr-1"></i>PINNED</span>' : ''}
+      </td>
+      <td class="px-4 py-3 text-slate-400 font-mono text-xs">${formatDate(run.createdAt)}</td>
+      <td class="px-4 py-3 font-mono">${run.passedGate ?? 0}</td>
+      <td class="px-4 py-3 font-mono text-nx-green">${run.highConfidence ?? 0}</td>
+      <td class="px-4 py-3 font-mono text-nx-cyan">${run.relationHits ?? 0}</td>
+      <td class="px-4 py-3 font-mono text-slate-400">${(run.sweepTimeSeconds ?? 0).toFixed(1)}s</td>
+      <td class="px-4 py-3">
+        <div class="flex items-center justify-end gap-1">
+          <button onclick="rePatchRun('${run._id}')" class="row-action" title="Re-patch"><i class="fa-solid fa-arrows-rotate"></i></button>
+          <button onclick="reportRun('${run._id}')" class="row-action" title="Report"><i class="fa-solid fa-file-lines"></i></button>
+          <button onclick="pinRun('${run._id}')" class="row-action ${run.isPinned ? 'text-nx-amber' : ''}" title="Pin"><i class="fa-solid fa-thumbtack"></i></button>
+          <button onclick="deleteRunRow('${run._id}')" class="row-action hover:text-nx-red" title="Delete"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function rePatchRun(id) {
+  const run = findRun(id);
+  if (!run) return;
+  showView('console');
+  $('#input-channel-a').value = run.channel_a || '';
+  $('#input-channel-b').value = run.channel_b || '';
+  $('#input-rows').value = run.rowsPerSource || 25;
+  $('#chk-bypass-cache').checked = false;
+  setTimeout(() => handleRunCorrelation(), 150);
+}
+
+async function reportRun(id) {
+  const summary = findRun(id);
+  if (!summary) return;
+
+  if (state.runsIsMock) {
+    state.dossier = summary._mockDossier || generateMockDossier(summary.channel_a, summary.channel_b, summary.channel_c, summary.rowsPerSource || 15);
+    state.isMockRun = true;
+  } else {
+    try {
+      state.dossier = await apiFetch(`/results/${id}`);
+      state.isMockRun = false;
+    } catch (err) {
+      state.dossier = generateMockDossier(summary.channel_a, summary.channel_b, summary.channel_c, summary.rowsPerSource || 15);
+      state.isMockRun = true;
+      toast('Could not load full run — showing demo data.', 'warn');
+    }
+  }
+
+  state.activeDocType = null; state.activeCategory = null; state.activeYear = null;
+  state.includePatents = true;
+  state.pendingParams = { channelA: summary.channel_a, channelB: summary.channel_b, rows: summary.rowsPerSource || 25, bypassCache: false };
+
+  showView('results');
+  renderResultsViewAll();
+  toast('Report loaded — use "Download A4 PDF" to export it.', 'info');
+}
+
+async function pinRun(id) {
+  const run = findRun(id);
+  if (!run) return;
+  if (state.runsIsMock) {
+    run.isPinned = !run.isPinned;
+    toast('Demo mode — pin state is local only.', 'info');
+  } else {
+    try {
+      const updated = await apiFetch(`/runs/${id}/pin`, { method: 'POST' });
+      run.isPinned = updated.isPinned;
+    } catch (err) {
+      toast(err.message || 'Could not update pin state.', 'error');
+      return;
+    }
+  }
+  renderRunsTable();
+}
+
+function deleteRunRow(id) {
+  showConfirmModal('Delete this run and all its associated records? This cannot be undone.', async () => {
+    if (!state.runsIsMock) {
+      try {
+        await apiFetch(`/runs/${id}`, { method: 'DELETE' });
+      } catch (err) {
+        toast(err.message || 'Could not delete run.', 'error');
+        closeConfirmModal();
+        return;
+      }
+    } else {
+      toast('Demo mode — removed from local view only.', 'info');
+    }
+    state.allRuns = state.allRuns.filter((r) => r._id !== id);
+    renderRunsTable();
+    closeConfirmModal();
+    toast('Run deleted.', 'success');
+  });
+}
+
+/* ============================================================
+   CONFIRM MODAL
+   ============================================================ */
+function showConfirmModal(message, onConfirm) {
+  $('#confirm-message').textContent = message;
+  confirmCallback = onConfirm;
+  $('#confirm-modal').classList.remove('hidden'); $('#confirm-modal').classList.add('flex');
+}
+function closeConfirmModal() {
+  $('#confirm-modal').classList.add('hidden'); $('#confirm-modal').classList.remove('flex');
+  confirmCallback = null;
+}
+
+/* ============================================================
+   AUTOCOMPLETE (Console patch bay -> GET /api/suggest)
+   ============================================================ */
+async function fetchSuggestions(query) {
+  try {
+    const response = await fetch(`${API_BASE}/suggest?q=${encodeURIComponent(query)}`);
+    if (!response.ok) throw new Error('suggest failed');
+    return await response.json();
+  } catch (_) {
+    // Local fallback so autocomplete still works with no backend reachable at all.
+    const needle = query.toLowerCase();
+    return MOCK_VERTICALS.filter((v) => v.toLowerCase().includes(needle)).slice(0, 8);
+  }
+}
+
+function hideAllAutocomplete() {
+  ['suggest-dropdown-a', 'suggest-dropdown-b'].forEach((id) => {
+    const el = $(`#${id}`);
+    if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+  });
+}
+
+function selectAutocompleteItem(inputId, dropdownId, idx) {
+  const dropdown = $(`#${dropdownId}`);
+  const items = JSON.parse(dropdown.dataset.items || '[]');
+  const value = items[idx];
+  if (value === undefined) return;
+  $(`#${inputId}`).value = value;
+  dropdown.classList.add('hidden');
+  dropdown.innerHTML = '';
+}
+
+function setupAutocomplete(inputId, dropdownId) {
+  const input = $(`#${inputId}`);
+  const dropdown = $(`#${dropdownId}`);
+  let activeIndex = -1;
+
+  function hide() { dropdown.classList.add('hidden'); dropdown.innerHTML = ''; activeIndex = -1; }
+
+  const runQuery = debounce(async () => {
+    const q = input.value.trim();
+    if (q.length < 2) { hide(); return; }
+    const items = await fetchSuggestions(q);
+    if (input.value.trim() !== q) return; // stale response - a newer keystroke has since fired
+    if (!items.length) { hide(); return; }
+    dropdown.dataset.items = JSON.stringify(items);
+    dropdown.innerHTML = items.map((item, i) =>
+      `<button type="button" class="autocomplete-item" onmousedown="event.preventDefault()" onclick="selectAutocompleteItem('${inputId}','${dropdownId}', ${i})">${escapeHtml(item)}</button>`
+    ).join('');
+    activeIndex = -1;
+    dropdown.classList.remove('hidden');
+  }, 220);
+
+  input.addEventListener('input', runQuery);
+  input.addEventListener('keydown', (evt) => {
+    const items = dropdown.querySelectorAll('.autocomplete-item');
+    if (dropdown.classList.contains('hidden') || !items.length) return;
+    if (evt.key === 'ArrowDown') { evt.preventDefault(); activeIndex = Math.min(activeIndex + 1, items.length - 1); items.forEach((el, i) => el.classList.toggle('active', i === activeIndex)); }
+    else if (evt.key === 'ArrowUp') { evt.preventDefault(); activeIndex = Math.max(activeIndex - 1, 0); items.forEach((el, i) => el.classList.toggle('active', i === activeIndex)); }
+    else if (evt.key === 'Enter' && activeIndex >= 0) { evt.preventDefault(); items[activeIndex].click(); }
+    else if (evt.key === 'Escape') { hide(); }
+  });
+  input.addEventListener('blur', () => setTimeout(hide, 120));
+  input.addEventListener('focus', () => { if (dropdown.innerHTML) dropdown.classList.remove('hidden'); });
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+  const yearEl = $('#footer-year');
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+  renderAuthArea();
+  setupAutocomplete('input-channel-a', 'suggest-dropdown-a');
+  setupAutocomplete('input-channel-b', 'suggest-dropdown-b');
+
+  ['filter-tier', 'filter-evidence', 'filter-source', 'filter-sort'].forEach((id) => $(`#${id}`).addEventListener('change', renderResultsStream));
+  $('#filter-min-confidence').addEventListener('input', debounce(renderResultsStream, 200));
+  $('#filter-text').addEventListener('input', debounce(renderResultsStream, 200));
+  $('#library-search').addEventListener('input', debounce(renderLibraryStream, 200));
+  $('#confirm-ok-btn').addEventListener('click', () => { if (confirmCallback) confirmCallback(); });
+
+  showView('landing');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
